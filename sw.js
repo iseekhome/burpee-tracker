@@ -1,8 +1,8 @@
 // Offline cache for the app shell. Stale-while-revalidate: the app opens
 // instantly from cache and picks up a new version on the next start.
 // Requests to other origins (the Turso database) are never touched.
-const CACHE = "burpee-v1";
-const ASSETS = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
+const CACHE = "burpee-v2";
+const ASSETS = ["./", "./index.html", "./app.js", "./vendor/qrcode.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

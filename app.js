@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const NSETS = 5;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");
@@ -150,7 +150,36 @@ function renderSync() {
   const st = $("syncStatus"); st.textContent = text + (cfg && pend && kind !== "busy" ? ` · ${pend} offen` : "");
   st.className = "status " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : kind === "err" ? "err" : "");
   $("connectBtn").textContent = cfg ? "Zugangsdaten speichern" : "Verbinden & synchronisieren";
-  $("syncNowBtn").hidden = !cfg; $("disconnectBtn").hidden = !cfg;
+  $("syncNowBtn").hidden = !cfg; $("disconnectBtn").hidden = !cfg; $("pairBtn").hidden = !cfg || !$("pairBox").hidden;
+  if (!cfg) $("pairBox").hidden = true;
+}
+
+/* =====================================================================
+   Pairing by QR code: the code holds the app URL with the credentials in
+   the #fragment. Fragments are never sent to a server; the receiving app
+   reads them once and removes them from the address bar right away.
+   ===================================================================== */
+const b64url = (s) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+let pairTimer;
+function showPair() {
+  if (!cfg || typeof qrcode !== "function") { toast("QR-Code nicht verfügbar."); return; }
+  const url = location.origin + location.pathname + "#connect=" + b64url(JSON.stringify({ u: cfg.url, t: cfg.token }));
+  const qr = qrcode(0, "L"); qr.addData(url); qr.make();
+  const n = qr.getModuleCount(); let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  $("qr").innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+  $("pairBox").hidden = false; $("pairBtn").hidden = true;
+  clearTimeout(pairTimer); pairTimer = setTimeout(hidePair, 120000); // don't leave the token on screen
+}
+function hidePair() { clearTimeout(pairTimer); $("qr").textContent = ""; $("pairBox").hidden = true; renderSync(); }
+function readPairHash() {
+  const m = location.hash.match(/^#connect=([A-Za-z0-9_-]+)$/);
+  if (!m) return null;
+  history.replaceState(null, "", location.pathname + "#einstellungen");
+  try { const j = JSON.parse(unb64url(m[1])); if (j && typeof j.u === "string" && typeof j.t === "string") return j; } catch (e) {}
+  toast("Der QR-Code ist ungültig.");
+  return null;
 }
 
 async function connect() {
@@ -484,6 +513,8 @@ $("goalInput").addEventListener("input", () => {
 $("connectBtn").onclick = connect;
 $("syncNowBtn").onclick = () => sync();
 $("disconnectBtn").onclick = disconnect;
+$("pairBtn").onclick = showPair;
+$("pairHide").onclick = hidePair;
 $("exportBtn").onclick = exportData;
 $("importFile").onchange = (e) => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
 let lastW = 0; new ResizeObserver(() => { const w = $("panel-auswerten").clientWidth; if (w && Math.abs(w - lastW) > 4) { lastW = w; renderCharts(); } }).observe($("panel-auswerten"));
@@ -496,7 +527,10 @@ document.addEventListener("visibilitychange", () => {
 let lastToday = todayKey();
 $("version").textContent = `Burpee Tracker ${APP_VERSION}`;
 
-fromHash(); loadForm(); renderAll(); scheduleSync(50);
+const pairing = readPairHash();
+fromHash(); loadForm(); renderAll();
+if (pairing) { $("dbUrl").value = pairing.u; $("dbToken").value = pairing.t; connect(); }
+else scheduleSync(50);
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
