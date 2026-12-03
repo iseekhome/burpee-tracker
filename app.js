@@ -1,0 +1,503 @@
+"use strict";
+const APP_VERSION = "1.0.0";
+const NSETS = 5;
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const todayKey = () => keyOf(new Date());
+const nowIso = () => new Date().toISOString();
+const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const fmtLong = (d) => `${WD[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const fmtShort = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+const fmtTime = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const nf = new Intl.NumberFormat("de-DE");
+const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/* =====================================================================
+   Local store (always the source the UI renders from)
+   days:  { "YYYY-MM-DD": { sets:[5], total, u:isoTimestamp } }
+   tomb:  { "YYYY-MM-DD": isoTimestamp }   deleted days, so deletes sync too
+   goal:  { v, u }
+   pending: { "YYYY-MM-DD": true }          days not yet sent to Turso
+   goalPending: bool
+   ===================================================================== */
+const STORE_KEY = "burpee.store.v1";
+const CFG_KEY = "burpee.sync.v1";
+let store = loadStore();
+let cfg = loadCfg();
+
+function loadStore() {
+  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, lastSync: "" };
+  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && s.days ? Object.assign(empty, s) : empty; }
+  catch (e) { return empty; }
+}
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+  catch (e) { setStatus("Speicher auf dem Gerät ist voll oder gesperrt.", "err"); }
+}
+function loadCfg() { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || null; } catch (e) { return null; } }
+function saveCfg(c) { cfg = c; try { c ? localStorage.setItem(CFG_KEY, JSON.stringify(c)) : localStorage.removeItem(CFG_KEY); } catch (e) {} }
+
+const cleanSets = (arr) => Array.from({ length: NSETS }, (_, i) => Math.max(0, Math.min(999, Math.round(Number((arr || [])[i]) || 0))));
+const days = () => store.days;
+const goal = () => store.goal.v || 0;
+
+function putDay(k, sets) {
+  const s = cleanSets(sets), total = s.reduce((a, b) => a + b, 0), u = nowIso();
+  if (total > 0) { store.days[k] = { sets: s, total, u }; delete store.tomb[k]; }
+  else { delete store.days[k]; store.tomb[k] = u; }
+  store.pending[k] = true; persist(); scheduleSync();
+}
+function setGoal(v) { store.goal = { v, u: nowIso() }; store.goalPending = true; persist(); scheduleSync(); }
+
+/* =====================================================================
+   Turso sync over the HTTP pipeline API (no library needed)
+   ===================================================================== */
+const httpUrl = (u) => u.trim().replace(/^libsql:\/\//i, "https://").replace(/\/+$/, "");
+const toArg = (v) => v === null || v === undefined ? { type: "null" }
+  : typeof v === "number" ? { type: "integer", value: String(Math.round(v)) } : { type: "text", value: String(v) };
+
+async function turso(c, stmts) {
+  let res;
+  try {
+    res = await fetch(httpUrl(c.url) + "/v2/pipeline", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + c.token.trim(), "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: [...stmts.map(s => ({ type: "execute", stmt: { sql: s.sql, args: (s.args || []).map(toArg) } })), { type: "close" }] }),
+    });
+  } catch (e) { const err = new Error(navigator.onLine ? "Datenbank nicht erreichbar. Stimmt die URL?" : "Offline"); err.offline = !navigator.onLine; throw err; }
+  if (res.status === 401 || res.status === 403) throw new Error("Token ungültig oder abgelaufen.");
+  if (res.status === 404) throw new Error("Datenbank nicht gefunden. Stimmt die URL?");
+  if (!res.ok) throw new Error(`Datenbank antwortet mit Fehler ${res.status}.`);
+  const j = await res.json();
+  const out = [];
+  for (const r of j.results.slice(0, stmts.length)) {
+    if (r.type !== "ok") throw new Error("Datenbankfehler: " + ((r.error && r.error.message) || "unbekannt"));
+    const res2 = r.response.result;
+    out.push(res2.rows.map(row => Object.fromEntries(res2.cols.map((col, i) => [col.name, row[i] && row[i].type !== "null" ? row[i].value : null]))));
+  }
+  return out;
+}
+
+const SCHEMA = [
+  { sql: "CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, sets TEXT NOT NULL, total INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
+  { sql: "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)" },
+];
+const UPSERT_DAY = "INSERT INTO days (date, sets, total, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
+  "ON CONFLICT(date) DO UPDATE SET sets = excluded.sets, total = excluded.total, updated_at = excluded.updated_at, deleted = excluded.deleted " +
+  "WHERE excluded.updated_at > days.updated_at";
+const UPSERT_SETTING = "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) " +
+  "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE excluded.updated_at > settings.updated_at";
+
+let syncing = false, syncAgain = false, syncTimer = null, syncState = { kind: "local", text: "" };
+function scheduleSync(delay = 600) { if (!cfg) { renderSync(); return; } clearTimeout(syncTimer); syncTimer = setTimeout(sync, delay); }
+
+async function sync() {
+  if (!cfg) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; setSync("busy", "Synchronisiere …");
+  // snapshot what we send, so edits made during the request stay pending
+  const sent = {};
+  const stmts = [...SCHEMA];
+  for (const k of Object.keys(store.pending)) {
+    const d = store.days[k];
+    if (d) { stmts.push({ sql: UPSERT_DAY, args: [k, JSON.stringify(d.sets), d.total, d.u, 0] }); sent[k] = d.u; }
+    else if (store.tomb[k]) { stmts.push({ sql: UPSERT_DAY, args: [k, "[]", 0, store.tomb[k], 1] }); sent[k] = store.tomb[k]; }
+    else delete store.pending[k];
+  }
+  const goalSent = store.goalPending ? store.goal.u : null;
+  if (goalSent) stmts.push({ sql: UPSERT_SETTING, args: ["goal", String(store.goal.v), store.goal.u] });
+  const nPush = stmts.length;
+  stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted FROM days" });
+  stmts.push({ sql: "SELECT value, updated_at FROM settings WHERE key = 'goal'" });
+  try {
+    const res = await turso(cfg, stmts);
+    const remoteDays = res[nPush], remoteGoal = res[nPush + 1];
+    for (const [k, u] of Object.entries(sent)) { const cur = store.days[k] ? store.days[k].u : store.tomb[k]; if (cur === u) delete store.pending[k]; }
+    if (goalSent && store.goal.u === goalSent) store.goalPending = false;
+    let changed = false;
+    for (const r of remoteDays) {
+      if (!KEY_RE.test(r.date) || store.pending[r.date]) continue;
+      const localU = store.days[r.date] ? store.days[r.date].u : (store.tomb[r.date] || "");
+      if (r.updated_at <= localU) continue;
+      if (Number(r.deleted)) { delete store.days[r.date]; store.tomb[r.date] = r.updated_at; }
+      else { let s; try { s = JSON.parse(r.sets); } catch (e) { s = []; } const sets = cleanSets(s), total = sets.reduce((a, b) => a + b, 0);
+        if (total > 0) { store.days[r.date] = { sets, total, u: r.updated_at }; delete store.tomb[r.date]; } }
+      changed = true;
+    }
+    const g = remoteGoal[0];
+    if (g && !store.goalPending && g.updated_at > (store.goal.u || "")) { store.goal = { v: Number(g.value) || 0, u: g.updated_at }; changed = true; }
+    store.lastSync = nowIso(); persist();
+    setSync("ok", "Synchronisiert " + fmtTime(store.lastSync));
+    if (changed) { if (!dirty) loadForm(); renderAll(); }
+  } catch (e) {
+    persist();
+    setSync(e.offline ? "warn" : "err", e.offline ? "Offline. Wird später synchronisiert." : e.message);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; scheduleSync(100); }
+  }
+}
+function setSync(kind, text) { syncState = { kind, text }; renderSync(); }
+function renderSync() {
+  const dot = $("syncDot"), pend = Object.keys(store.pending).length + (store.goalPending ? 1 : 0);
+  let kind = syncState.kind, text = syncState.text;
+  if (!cfg && kind !== "err" && kind !== "busy") { kind = "local"; text = "Nur auf diesem Gerät gespeichert"; }
+  dot.className = "sdot " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : kind === "err" ? "err" : "");
+  const st = $("syncStatus"); st.textContent = text + (cfg && pend && kind !== "busy" ? ` · ${pend} offen` : "");
+  st.className = "status " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : kind === "err" ? "err" : "");
+  $("connectBtn").textContent = cfg ? "Zugangsdaten speichern" : "Verbinden & synchronisieren";
+  $("syncNowBtn").hidden = !cfg; $("disconnectBtn").hidden = !cfg;
+}
+
+async function connect() {
+  const url = $("dbUrl").value.trim(), token = $("dbToken").value.trim();
+  if (!/^((libsql|https):\/\/[^\s/]+|http:\/\/(localhost|127\.0\.0\.1)[:/])/i.test(url)) { setSync("err", "Die URL muss mit libsql:// oder https:// beginnen."); return; }
+  if (!token) { setSync("err", "Bitte das Token eintragen."); return; }
+  const c = { url, token };
+  setSync("busy", "Teste Verbindung …");
+  try { await turso(c, SCHEMA); }
+  catch (e) { setSync("err", e.message); return; }
+  saveCfg(c);
+  // everything that exists locally so far still has to reach the database
+  for (const k of Object.keys(store.days)) store.pending[k] = true;
+  for (const k of Object.keys(store.tomb)) store.pending[k] = true;
+  if (store.goal.u) store.goalPending = true;
+  persist(); toast("Verbunden"); await sync();
+}
+function disconnect() {
+  saveCfg(null); $("dbToken").value = ""; setSync("local", ""); toast("Sync getrennt. Deine Einträge bleiben auf dem Gerät.");
+}
+
+/* =====================================================================
+   Backup
+   ===================================================================== */
+function exportData() {
+  const data = { app: "burpee-tracker", version: 1, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `burpees-${todayKey()}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function importData(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || typeof data.days !== "object") throw new Error();
+    let n = 0;
+    for (const [k, d] of Object.entries(data.days)) {
+      if (!KEY_RE.test(k) || !d) continue;
+      const u = d.u || nowIso(), localU = store.days[k] ? store.days[k].u : (store.tomb[k] || "");
+      if (u <= localU) continue;
+      const sets = cleanSets(d.sets), total = sets.reduce((a, b) => a + b, 0); if (!total) continue;
+      store.days[k] = { sets, total, u }; delete store.tomb[k]; store.pending[k] = true; n++;
+    }
+    if (data.goal && data.goal.u > (store.goal.u || "")) { store.goal = { v: Number(data.goal.v) || 0, u: data.goal.u }; store.goalPending = true; }
+    persist(); loadForm(); renderAll(); scheduleSync(100);
+    toast(n ? `${n} Tag${n === 1 ? "" : "e"} importiert` : "Nichts Neues in der Datei");
+  } catch (e) { toast("Die Datei ist kein Burpee-Backup."); }
+}
+
+/* =====================================================================
+   UI state
+   ===================================================================== */
+let selKey = todayKey();
+let form = Array(NSETS).fill(0);
+let dirty = false;
+let range = 30;
+let calMonth = new Date(); calMonth.setDate(1);
+
+function buildSets() {
+  const wrap = $("sets");
+  for (let i = 0; i < NSETS; i++) {
+    const row = document.createElement("div"); row.className = "set";
+    row.innerHTML = `<label for="set${i}">Satz ${i + 1}</label>
+      <div class="stepper">
+        <button type="button" data-i="${i}" data-d="-1" aria-label="Satz ${i + 1} minus eins">−</button>
+        <input id="set${i}" type="number" inputmode="numeric" min="0" max="999" placeholder="0">
+        <button type="button" data-i="${i}" data-d="1" aria-label="Satz ${i + 1} plus eins">+</button>
+        <button type="button" class="plus5" data-i="${i}" data-d="5" aria-label="Satz ${i + 1} plus fünf">+5</button>
+      </div>`;
+    wrap.append(row);
+  }
+  wrap.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-i]"); if (!b) return;
+    const i = +b.dataset.i; form[i] = Math.max(0, Math.min(999, (form[i] || 0) + +b.dataset.d));
+    $("set" + i).value = form[i] || ""; dirty = true; renderForm();
+  });
+  wrap.addEventListener("input", (e) => {
+    if (!e.target.matches("input")) return;
+    const i = +e.target.id.slice(3); const v = parseInt(e.target.value, 10);
+    form[i] = isNaN(v) ? 0 : Math.max(0, Math.min(999, v)); dirty = true; renderForm();
+  });
+}
+function loadForm() {
+  const d = days()[selKey];
+  form = Array.from({ length: NSETS }, (_, i) => (d && d.sets[i]) || 0);
+  form.forEach((v, i) => { $("set" + i).value = v || ""; });
+  dirty = false; renderForm();
+}
+function renderForm() {
+  const tot = form.reduce((a, b) => a + b, 0), g = goal();
+  $("total").textContent = nf.format(tot);
+  const sel = fromKey(selKey), tk = todayKey();
+  const diff = Math.round((fromKey(tk) - sel) / 864e5);
+  $("d1").textContent = diff === 0 ? "Heute" : diff === 1 ? "Gestern" : `${WD[sel.getDay()]} ${fmtShort(sel)}`;
+  $("d2").textContent = diff <= 1 ? fmtLong(sel) : `${MONTHS[sel.getMonth()]} ${sel.getFullYear()}`;
+  $("nextDay").disabled = selKey >= tk;
+  const exists = !!days()[selKey];
+  $("delBtn").hidden = !exists;
+  $("saveBtn").disabled = (!dirty && exists) || (!exists && tot === 0);
+  $("saveBtn").textContent = exists && dirty ? "Änderung speichern" : exists ? "Gespeichert" : "Speichern";
+  const gh = $("goalhint");
+  if (g > 0) {
+    $("prog").style.width = Math.min(100, (tot / g) * 100) + "%";
+    gh.classList.toggle("done", tot >= g);
+    gh.textContent = tot >= g ? `Tagesziel von ${g} geschafft!` : `Noch ${g - tot} bis zum Tagesziel von ${g}.`;
+  } else { $("prog").style.width = "0"; gh.classList.remove("done"); gh.textContent = "Setz unten ein Tagesziel, dann siehst du hier deinen Fortschritt."; }
+  if (document.activeElement !== $("goalInput")) $("goalInput").value = g || "";
+}
+function selectDay(k) {
+  if (k > todayKey()) return;
+  if (dirty && k !== selKey && !confirmLeave()) return;
+  selKey = k; const d = fromKey(k); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  loadForm(); renderCal();
+}
+let leaveWarned = false;
+function confirmLeave() {
+  if (leaveWarned) { leaveWarned = false; return true; }
+  leaveWarned = true; toast("Nicht gespeichert. Nochmal tippen, um ohne Speichern zu wechseln."); setTimeout(() => leaveWarned = false, 4000);
+  return false;
+}
+function save() {
+  const tot = form.reduce((a, b) => a + b, 0);
+  const prevBest = Math.max(0, ...Object.entries(days()).filter(([k]) => k !== selKey).map(([, d]) => d.total));
+  const hadOthers = Object.keys(days()).some(k => k !== selKey);
+  putDay(selKey, form);
+  dirty = false;
+  if (tot > 0 && tot > prevBest && hadOthers) toast(`Neuer Rekord: ${tot} Burpees an einem Tag!`);
+  else if (tot > 0 && goal() > 0 && tot >= goal()) toast("Gespeichert. Tagesziel geschafft!");
+  else toast(tot === 0 ? "Eintrag entfernt" : "Gespeichert");
+  renderAll();
+}
+let delArmed = false;
+function del() {
+  if (!delArmed) { delArmed = true; $("delBtn").textContent = "Wirklich löschen?"; setTimeout(() => { delArmed = false; $("delBtn").textContent = "Tag löschen"; }, 3500); return; }
+  delArmed = false; $("delBtn").textContent = "Tag löschen";
+  form = Array(NSETS).fill(0); form.forEach((_, i) => $("set" + i).value = ""); save();
+}
+
+/* ---------- calendar ---------- */
+function renderCal() {
+  $("calTitle").textContent = `${MONTHS[calMonth.getMonth()]} ${calMonth.getFullYear()}`;
+  const g = $("calGrid"); g.textContent = "";
+  ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach(w => { const s = document.createElement("span"); s.className = "wd"; s.textContent = w; g.append(s); });
+  const first = (calMonth.getDay() + 6) % 7;
+  for (let i = 0; i < first; i++) g.append(document.createElement("span"));
+  const n = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), tk = todayKey();
+  for (let d = 1; d <= n; d++) {
+    const k = keyOf(new Date(calMonth.getFullYear(), calMonth.getMonth(), d)), e = days()[k];
+    const b = document.createElement("button"); b.type = "button"; b.className = "day"; b.textContent = d;
+    if (k === tk) b.classList.add("today"); if (k === selKey) b.classList.add("sel"); if (e) b.classList.add("has");
+    if (k > tk) b.disabled = true;
+    b.setAttribute("aria-label", fmtLong(fromKey(k)) + (e ? `, ${e.total} Burpees` : ""));
+    b.onclick = () => { selectDay(k); if (selKey === k) closeCal(); };
+    g.append(b);
+  }
+  $("calNext").disabled = keyOf(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1)) > tk;
+}
+function openCal() { const d = fromKey(selKey); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCal(); $("cal").hidden = false; $("dateBtn").setAttribute("aria-expanded", "true"); }
+function closeCal() { $("cal").hidden = true; $("dateBtn").setAttribute("aria-expanded", "false"); }
+
+/* ---------- stats ---------- */
+function computeStreak() {
+  let d = new Date(), n = 0;
+  if (!days()[keyOf(d)]) d = addDays(d, -1);
+  while (days()[keyOf(d)]) { n++; d = addDays(d, -1); }
+  return { n, todayOpen: !days()[todayKey()] };
+}
+function renderStats() {
+  const st = computeStreak();
+  $("streakN").textContent = st.n;
+  $("streak").title = st.n && st.todayOpen ? "Heute noch nichts eingetragen. Die Serie läuft weiter, wenn du heute trainierst." : "Tage in Folge mit Burpees";
+  const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7));
+  let week = 0; for (let i = 0; i < 7; i++) { const d = days()[keyOf(addDays(monday, i))]; if (d) week += d.total; }
+  $("sWeek").textContent = nf.format(week);
+  const entries = Object.entries(days());
+  const all = entries.reduce((a, [, d]) => a + d.total, 0);
+  $("sAll").textContent = nf.format(all); $("sAllSub").textContent = `${entries.length} Trainingstag${entries.length === 1 ? "" : "e"}`;
+  if (entries.length) {
+    const [bk, bd] = entries.reduce((a, b) => (b[1].total > a[1].total ? b : a));
+    $("sBest").textContent = nf.format(bd.total); $("sBestSub").textContent = fmtLong(fromKey(bk)).replace(/^\w+, /, "");
+    $("sAvg").textContent = nf.format(Math.round(all / entries.length));
+    $("sAvgSub").textContent = `bester Satz: ${Math.max(...entries.flatMap(([, d]) => d.sets))}`;
+  } else { $("sBest").textContent = "0"; $("sBestSub").textContent = "–"; $("sAvg").textContent = "0"; $("sAvgSub").textContent = "–"; }
+}
+
+/* ---------- charts ---------- */
+// max = 4 grid steps, each step a whole "nice" number
+function niceMax(v) { const raw = Math.max(1, v / 4), p = Math.pow(10, Math.floor(Math.log10(raw))); for (const m of [1, 2, 2.5, 5, 10]) { const s = m * p; if (s >= raw && Number.isInteger(s)) return s * 4; } return 40 * p; }
+const SVGNS = "http://www.w3.org/2000/svg";
+function barChart(el, data, opts) {
+  el.textContent = "";
+  const W = Math.max(280, el.clientWidth), H = opts.height || 220, m = { t: 14, r: 8, b: 26, l: 36 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const max = niceMax(Math.max(1, ...data.map(d => d.v), opts.goal || 0));
+  const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", opts.label);
+  const y = (v) => m.t + ih - (v / max) * ih;
+  for (let i = 0; i <= 4; i++) {
+    const v = (max / 4) * i, yy = y(v);
+    svg.insertAdjacentHTML("beforeend", `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}"${i ? ' stroke-dasharray="3 3"' : ""}/><text class="axis" x="${m.l - 6}" y="${yy + 4}" text-anchor="end">${nf.format(Math.round(v))}</text>`);
+  }
+  const step = iw / Math.max(data.length, 1), gap = Math.min(6, Math.max(2, step * 0.25)), bw = Math.max(1, Math.min(44, step - gap));
+  const labelEvery = Math.ceil(data.length / Math.max(2, Math.floor(iw / 52)));
+  data.forEach((d, i) => {
+    const x = m.l + i * step + (step - bw) / 2;
+    if (d.v > 0) {
+      const top = y(d.v), h = m.t + ih - top, r = Math.min(4, bw / 2, h);
+      svg.insertAdjacentHTML("beforeend", `<path d="M${x} ${m.t + ih} V${top + r} Q${x} ${top} ${x + r} ${top} H${x + bw - r} Q${x + bw} ${top} ${x + bw} ${top + r} V${m.t + ih} Z" fill="var(--bar)"/>`);
+    }
+    if ((data.length - 1 - i) % labelEvery === 0) svg.insertAdjacentHTML("beforeend", `<text class="axis" x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${d.label}</text>`);
+  });
+  if (opts.goal > 0) {
+    const gy = y(opts.goal);
+    svg.insertAdjacentHTML("beforeend", `<line x1="${m.l}" x2="${W - m.r}" y1="${gy}" y2="${gy}" stroke="var(--goal)" stroke-width="2" stroke-dasharray="5 4"/>`);
+  }
+  const hl = document.createElementNS(SVGNS, "rect"); hl.setAttribute("fill", "var(--fg)"); hl.setAttribute("opacity", "0"); hl.setAttribute("rx", "4");
+  svg.insertBefore(hl, svg.firstChild);
+  const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true;
+  data.forEach((d, i) => {
+    const r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("x", m.l + i * step); r.setAttribute("y", m.t); r.setAttribute("width", step); r.setAttribute("height", ih); r.setAttribute("fill", "transparent");
+    const show = () => {
+      hl.setAttribute("x", m.l + i * step); hl.setAttribute("y", m.t); hl.setAttribute("width", step); hl.setAttribute("height", ih); hl.setAttribute("opacity", ".06");
+      tip.textContent = ""; const t = document.createElement("div"); t.textContent = d.title; const b = document.createElement("b"); b.textContent = `${nf.format(d.v)} Burpees`; tip.append(t, b);
+      if (d.sub) { const s = document.createElement("div"); s.textContent = d.sub; tip.append(s); }
+      tip.hidden = false;
+      const px = ((m.l + i * step + step / 2) / W) * el.clientWidth;
+      tip.style.left = Math.min(el.clientWidth - 70, Math.max(70, px)) + "px";
+      tip.style.top = (d.v > 0 ? y(d.v) : m.t + ih) + "px";
+    };
+    r.addEventListener("pointerenter", show); r.addEventListener("pointerdown", show);
+    if (opts.onPick) r.addEventListener("click", () => opts.onPick(d));
+    svg.append(r);
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; hl.setAttribute("opacity", "0"); });
+  el.append(svg, tip);
+  if (!data.some(d => d.v > 0)) { const e = document.createElement("div"); e.className = "empty"; e.textContent = opts.empty; el.append(e); }
+}
+const firstKey = () => Object.keys(days()).sort()[0] || null;
+function renderCharts() {
+  if ($("panel-auswerten").hidden) return;
+  const tk = todayKey(), dayData = [], fk = firstKey(), g = goal();
+  $("legGoal").hidden = !(g > 0);
+  // never show days before the first entry
+  const span = fk ? Math.min(range, Math.round((fromKey(tk) - fromKey(fk)) / 864e5) + 1) : 0;
+  $("sinceDay").textContent = fk && span < range ? `seit erster Erfassung am ${fmtShort(fromKey(fk))}` : "";
+  for (let i = span - 1; i >= 0; i--) {
+    const d = addDays(new Date(), -i), k = keyOf(d), e = days()[k];
+    dayData.push({ key: k, v: e ? e.total : 0, label: fmtShort(d), title: fmtLong(d), sub: e ? "Sätze: " + e.sets.filter(Boolean).join(" · ") : "kein Training" });
+  }
+  barChart($("chartDay"), dayData, { goal: g, label: `Burpees pro Tag, letzte ${range} Tage`, empty: "Noch keine Burpees eingetragen. Unter „Erfassen“ legst du los!",
+    onPick: (d) => { selectDay(d.key); showTab("erfassen"); } });
+  const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7)), wk = [];
+  let weeks = 0;
+  if (fk) { const f = fromKey(fk), fMon = addDays(f, -((f.getDay() + 6) % 7)); weeks = Math.min(12, Math.round((monday - fMon) / (7 * 864e5)) + 1); }
+  $("sinceWeek").textContent = weeks && weeks < 12 ? "seit erster Erfassung" : weeks ? "letzte 12 Wochen" : "";
+  for (let w = weeks - 1; w >= 0; w--) {
+    const start = addDays(monday, -7 * w); let sum = 0, n = 0;
+    for (let i = 0; i < 7; i++) { const e = days()[keyOf(addDays(start, i))]; if (e) { sum += e.total; n++; } }
+    wk.push({ v: sum, label: fmtShort(start), title: `Woche ab ${fmtLong(start)}`, sub: `${n} Trainingstag${n === 1 ? "" : "e"}` });
+  }
+  barChart($("chartWeek"), wk, { height: 220, label: "Burpees pro Woche", empty: "Hier erscheinen deine Wochensummen, sobald du den ersten Tag erfasst hast." });
+}
+function renderTable() {
+  const tb = $("tbody"); tb.textContent = "";
+  const entries = Object.entries(days()).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const best = Math.max(0, ...entries.map(([, d]) => d.total));
+  if (!entries.length) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 7; td.textContent = "Noch keine Einträge."; tr.append(td); tb.append(tr); return; }
+  entries.forEach(([k, d]) => {
+    const tr = document.createElement("tr"); tr.className = "pick"; tr.title = "Tag bearbeiten";
+    const dk = fromKey(k), c0 = document.createElement("td");
+    c0.textContent = `${WD[dk.getDay()]} ${fmtShort(dk)}${dk.getFullYear() !== new Date().getFullYear() ? String(dk.getFullYear()).slice(2) : ""}`;
+    if (d.total === best) { const s = document.createElement("span"); s.className = "pr"; s.textContent = "REKORD"; c0.append(s); }
+    tr.append(c0);
+    for (let i = 0; i < NSETS; i++) { const c = document.createElement("td"); c.textContent = d.sets[i] || "–"; tr.append(c); }
+    const ct = document.createElement("td"); ct.className = "tot"; ct.textContent = nf.format(d.total); tr.append(ct);
+    tr.onclick = () => { selectDay(k); showTab("erfassen"); };
+    tb.append(tr);
+  });
+}
+function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); }
+
+/* ---------- misc ---------- */
+function setStatus(t, kind) { $("status").textContent = t; $("status").className = "status " + (kind || ""); }
+let toastT; function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 3000); }
+
+/* ---------- tabs (hash: #erfassen, #tag, #woche, #tabelle, #einstellungen) ---------- */
+let sub = "tag";
+function showTab(tab, subTab, fromHashChange) {
+  if (subTab) sub = subTab;
+  $("panel-erfassen").hidden = tab !== "erfassen";
+  $("panel-auswerten").hidden = tab !== "auswerten";
+  $("panel-einstellungen").hidden = tab !== "einstellungen";
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === sub)));
+  document.querySelectorAll("[data-sub-panel]").forEach(p => p.hidden = p.dataset.subPanel !== sub);
+  if (tab !== "erfassen") closeCal();
+  if (tab === "einstellungen" && cfg) { $("dbUrl").value = cfg.url; $("dbToken").value = cfg.token; }
+  const h = "#" + (tab === "auswerten" ? sub : tab);
+  if (!fromHashChange && location.hash !== h) history.replaceState(null, "", h);
+  window.scrollTo(0, 0);
+  if (tab === "auswerten") renderCharts();
+}
+function fromHash() {
+  const h = location.hash.slice(1);
+  if (["tag", "woche", "tabelle"].includes(h)) showTab("auswerten", h, true);
+  else if (h === "einstellungen") showTab("einstellungen", null, true);
+  else showTab("erfassen", null, true);
+}
+
+/* ---------- wiring ---------- */
+buildSets();
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll(".subtabs button").forEach(b => b.onclick = () => showTab("auswerten", b.dataset.sub));
+$("gearBtn").onclick = () => showTab($("panel-einstellungen").hidden ? "einstellungen" : "erfassen");
+window.addEventListener("hashchange", fromHash);
+$("prevDay").onclick = () => selectDay(keyOf(addDays(fromKey(selKey), -1)));
+$("nextDay").onclick = () => selectDay(keyOf(addDays(fromKey(selKey), 1)));
+$("dateBtn").onclick = (e) => { e.stopPropagation(); $("cal").hidden ? openCal() : closeCal(); };
+$("calPrev").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCal(); };
+$("calNext").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCal(); };
+$("calToday").onclick = () => { selectDay(todayKey()); closeCal(); };
+document.addEventListener("click", (e) => { if (!$("cal").hidden && !e.target.closest("#cal") && !e.target.closest("#dateBtn")) closeCal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCal(); });
+$("saveBtn").onclick = save; $("delBtn").onclick = del;
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { range = +b.dataset.r; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderCharts(); });
+let goalT;
+$("goalInput").addEventListener("input", () => {
+  const v = parseInt($("goalInput").value, 10), g = isNaN(v) ? 0 : Math.max(0, Math.min(9999, v));
+  clearTimeout(goalT); goalT = setTimeout(() => { setGoal(g); renderForm(); toast(g ? `Tagesziel: ${g}` : "Tagesziel entfernt"); }, 700);
+});
+$("connectBtn").onclick = connect;
+$("syncNowBtn").onclick = () => sync();
+$("disconnectBtn").onclick = disconnect;
+$("exportBtn").onclick = exportData;
+$("importFile").onchange = (e) => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ""; };
+let lastW = 0; new ResizeObserver(() => { const w = $("panel-auswerten").clientWidth; if (w && Math.abs(w - lastW) > 4) { lastW = w; renderCharts(); } }).observe($("panel-auswerten"));
+window.addEventListener("online", () => scheduleSync(100));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (selKey !== todayKey() && !dirty && selKey === lastToday) { selKey = todayKey(); loadForm(); } // app reopened on a new day
+  lastToday = todayKey(); renderAll(); scheduleSync(100);
+});
+let lastToday = todayKey();
+$("version").textContent = `Burpee Tracker ${APP_VERSION}`;
+
+fromHash(); loadForm(); renderAll(); scheduleSync(50);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f172a"/>
+  <circle cx="256" cy="256" r="196" fill="#131d33"/>
+  <!-- jumping figure, arms up: the top of a burpee -->
+  <g fill="none" stroke="#22d3ee" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 214 V300"/>
+    <path d="M256 230 L196 164"/>
+    <path d="M256 230 L316 164"/>
+    <path d="M256 300 L214 370"/>
+    <path d="M256 300 L298 370"/>
+  </g>
+  <circle cx="256" cy="176" r="26" fill="#22d3ee"/>
+  <path d="M176 404 H336" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" opacity=".55"/>
+</svg>
