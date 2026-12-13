@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.iseekhome.burpees",
+  "appName": "Burpees",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_burpee",
+      "iconColor": "#22d3ee"
+    }
+  }
+}
