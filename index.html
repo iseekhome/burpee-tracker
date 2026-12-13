@@ -127,6 +127,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--bar)}
 .legend i.goal{height:0;border-top:2px dashed var(--goal);border-radius:0;background:none;width:16px}
 .goalset{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.goals{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.goals .goalset span{display:inline-block;width:150px}
 .goalset input{width:70px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--fg);text-align:center;font:inherit;font-weight:700}
 
 /* history */
@@ -220,12 +222,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
       <div class="goalhint" id="goalhint"></div>
+      <div class="goalhint" id="weekhint"></div>
     </div>
   </section>
   <section class="card">
-    <div class="card-head">
-      <h2>Tagesziel</h2>
-      <label class="goalset" for="goalInput">Burpees pro Tag <input id="goalInput" type="number" inputmode="numeric" min="0" max="9999" placeholder="–"></label>
+    <h2>Ziele</h2>
+    <div class="goals">
+      <label class="goalset" for="goalInput"><span>Burpees pro Tag</span> <input id="goalInput" type="number" inputmode="numeric" min="0" max="9999" placeholder="–"></label>
+      <label class="goalset" for="weekGoalInput"><span>Burpees pro Woche</span> <input id="weekGoalInput" type="number" inputmode="numeric" min="0" max="99999" placeholder="–"></label>
     </div>
   </section>
  </div>

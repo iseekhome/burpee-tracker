@@ -20,11 +20,13 @@ const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && wi
 
 /* =====================================================================
    Local store (always the source the UI renders from)
-   days:  { "YYYY-MM-DD": { sets:[5], total, u:isoTimestamp } }
+   days:  { "YYYY-MM-DD": { sets:[5], total, u:isoTimestamp, g:dayGoalAtSave } }
    tomb:  { "YYYY-MM-DD": isoTimestamp }   deleted days, so deletes sync too
    goal:  { v, u }
    pending: { "YYYY-MM-DD": true }          days not yet sent to Turso
    goalPending: bool
+   set:   { key: { v, u } }                 further synced settings (weekGoal, seen)
+   setPending: { key: true }
    ===================================================================== */
 const STORE_KEY = "burpee.store.v1";
 const CFG_KEY = "burpee.sync.v1";
@@ -32,7 +34,7 @@ let store = loadStore();
 let cfg = loadCfg();
 
 function loadStore() {
-  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, lastSync: "" };
+  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, set: {}, setPending: {}, lastSync: "" };
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && s.days ? Object.assign(empty, s) : empty; }
   catch (e) { return empty; }
 }
@@ -50,11 +52,15 @@ const goal = () => store.goal.v || 0;
 
 function putDay(k, sets) {
   const s = cleanSets(sets), total = s.reduce((a, b) => a + b, 0), u = nowIso();
-  if (total > 0) { store.days[k] = { sets: s, total, u }; delete store.tomb[k]; }
+  if (total > 0) { store.days[k] = { sets: s, total, u, g: goal() }; delete store.tomb[k]; }
   else { delete store.days[k]; store.tomb[k] = u; }
   store.pending[k] = true; persist(); scheduleSync();
 }
 function setGoal(v) { store.goal = { v, u: nowIso() }; store.goalPending = true; persist(); scheduleSync(); }
+// Generic synced setting (value is any JSON). Last write wins, like days.
+const getSetting = (key, dflt) => (store.set[key] ? store.set[key].v : dflt);
+function setSetting(key, v) { store.set[key] = { v, u: nowIso() }; store.setPending[key] = true; persist(); scheduleSync(); }
+const weekGoal = () => Number(getSetting("weekGoal", 0)) || 0;
 
 /* =====================================================================
    Turso sync over the HTTP pipeline API (no library needed)
@@ -89,8 +95,10 @@ const SCHEMA = [
   { sql: "CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, sets TEXT NOT NULL, total INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
   { sql: "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)" },
 ];
-const UPSERT_DAY = "INSERT INTO days (date, sets, total, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
-  "ON CONFLICT(date) DO UPDATE SET sets = excluded.sets, total = excluded.total, updated_at = excluded.updated_at, deleted = excluded.deleted " +
+// v1.2: days.goal = daily goal that applied when the day was saved (NULL for older rows)
+const MIGRATE_GOAL_COL = "ALTER TABLE days ADD COLUMN goal INTEGER";
+const UPSERT_DAY = "INSERT INTO days (date, sets, total, updated_at, deleted, goal) VALUES (?, ?, ?, ?, ?, ?) " +
+  "ON CONFLICT(date) DO UPDATE SET sets = excluded.sets, total = excluded.total, updated_at = excluded.updated_at, deleted = excluded.deleted, goal = excluded.goal " +
   "WHERE excluded.updated_at > days.updated_at";
 const UPSERT_SETTING = "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) " +
   "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE excluded.updated_at > settings.updated_at";
@@ -98,29 +106,47 @@ const UPSERT_SETTING = "INSERT INTO settings (key, value, updated_at) VALUES (?,
 let syncing = false, syncAgain = false, syncTimer = null, syncState = { kind: "local", text: "" };
 function scheduleSync(delay = 600) { if (!cfg) { renderSync(); return; } clearTimeout(syncTimer); syncTimer = setTimeout(sync, delay); }
 
+let schemaOk = false;
+async function ensureSchema(c) {
+  if (schemaOk) return;
+  const [, , cols] = await turso(c, [...SCHEMA, { sql: "PRAGMA table_info(days)" }]);
+  if (!cols.some(r => r.name === "goal")) {
+    try { await turso(c, [{ sql: MIGRATE_GOAL_COL }]); }
+    catch (e) { if (!/duplicate column/i.test(e.message)) throw e; } // another device was faster
+  }
+  schemaOk = true;
+}
 async function sync() {
   if (!cfg) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true; setSync("busy", "Synchronisiere …");
+  try { await ensureSchema(cfg); }
+  catch (e) { syncing = false; setSync(e.offline ? "warn" : "err", e.offline ? "Offline. Wird später synchronisiert." : e.message); return; }
   // snapshot what we send, so edits made during the request stay pending
   const sent = {};
-  const stmts = [...SCHEMA];
+  const stmts = [];
   for (const k of Object.keys(store.pending)) {
     const d = store.days[k];
-    if (d) { stmts.push({ sql: UPSERT_DAY, args: [k, JSON.stringify(d.sets), d.total, d.u, 0] }); sent[k] = d.u; }
-    else if (store.tomb[k]) { stmts.push({ sql: UPSERT_DAY, args: [k, "[]", 0, store.tomb[k], 1] }); sent[k] = store.tomb[k]; }
+    if (d) { stmts.push({ sql: UPSERT_DAY, args: [k, JSON.stringify(d.sets), d.total, d.u, 0, d.g ?? null] }); sent[k] = d.u; }
+    else if (store.tomb[k]) { stmts.push({ sql: UPSERT_DAY, args: [k, "[]", 0, store.tomb[k], 1, null] }); sent[k] = store.tomb[k]; }
     else delete store.pending[k];
   }
   const goalSent = store.goalPending ? store.goal.u : null;
   if (goalSent) stmts.push({ sql: UPSERT_SETTING, args: ["goal", String(store.goal.v), store.goal.u] });
+  const setSent = {};
+  for (const key of Object.keys(store.setPending)) {
+    const e = store.set[key]; if (!e) { delete store.setPending[key]; continue; }
+    stmts.push({ sql: UPSERT_SETTING, args: [key, JSON.stringify(e.v), e.u] }); setSent[key] = e.u;
+  }
   const nPush = stmts.length;
-  stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted FROM days" });
-  stmts.push({ sql: "SELECT value, updated_at FROM settings WHERE key = 'goal'" });
+  stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted, goal FROM days" });
+  stmts.push({ sql: "SELECT key, value, updated_at FROM settings" });
   try {
     const res = await turso(cfg, stmts);
-    const remoteDays = res[nPush], remoteGoal = res[nPush + 1];
+    const remoteDays = res[nPush], remoteSettings = res[nPush + 1];
     for (const [k, u] of Object.entries(sent)) { const cur = store.days[k] ? store.days[k].u : store.tomb[k]; if (cur === u) delete store.pending[k]; }
     if (goalSent && store.goal.u === goalSent) store.goalPending = false;
+    for (const [key, u] of Object.entries(setSent)) if (store.set[key] && store.set[key].u === u) delete store.setPending[key];
     let changed = false;
     for (const r of remoteDays) {
       if (!KEY_RE.test(r.date) || store.pending[r.date]) continue;
@@ -128,11 +154,19 @@ async function sync() {
       if (r.updated_at <= localU) continue;
       if (Number(r.deleted)) { delete store.days[r.date]; store.tomb[r.date] = r.updated_at; }
       else { let s; try { s = JSON.parse(r.sets); } catch (e) { s = []; } const sets = cleanSets(s), total = sets.reduce((a, b) => a + b, 0);
-        if (total > 0) { store.days[r.date] = { sets, total, u: r.updated_at }; delete store.tomb[r.date]; } }
+        if (total > 0) { const g = r.goal === null || r.goal === undefined ? undefined : Number(r.goal);
+          store.days[r.date] = { sets, total, u: r.updated_at, ...(g === undefined ? {} : { g }) }; delete store.tomb[r.date]; } }
       changed = true;
     }
-    const g = remoteGoal[0];
-    if (g && !store.goalPending && g.updated_at > (store.goal.u || "")) { store.goal = { v: Number(g.value) || 0, u: g.updated_at }; changed = true; }
+    for (const r of remoteSettings) {
+      if (r.key === "goal") {
+        if (!store.goalPending && r.updated_at > (store.goal.u || "")) { store.goal = { v: Number(r.value) || 0, u: r.updated_at }; changed = true; }
+        continue;
+      }
+      if (store.setPending[r.key] || r.updated_at <= ((store.set[r.key] || {}).u || "")) continue;
+      let v; try { v = JSON.parse(r.value); } catch (e) { continue; }
+      store.set[r.key] = { v, u: r.updated_at }; changed = true;
+    }
     store.lastSync = nowIso(); persist();
     setSync("ok", "Synchronisiert " + fmtTime(store.lastSync));
     if (changed) { if (!dirty) loadForm(); renderAll(); }
@@ -212,6 +246,8 @@ async function connect() {
   for (const k of Object.keys(store.days)) store.pending[k] = true;
   for (const k of Object.keys(store.tomb)) store.pending[k] = true;
   if (store.goal.u) store.goalPending = true;
+  for (const key of Object.keys(store.set)) store.setPending[key] = true;
+  schemaOk = false;
   persist(); toast("Verbunden"); await sync();
 }
 function disconnect() {
@@ -222,7 +258,7 @@ function disconnect() {
    Backup
    ===================================================================== */
 function exportData() {
-  const data = { app: "burpee-tracker", version: 1, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal };
+  const data = { app: "burpee-tracker", version: 1, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `burpees-${todayKey()}.json`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -237,9 +273,10 @@ async function importData(file) {
       const u = d.u || nowIso(), localU = store.days[k] ? store.days[k].u : (store.tomb[k] || "");
       if (u <= localU) continue;
       const sets = cleanSets(d.sets), total = sets.reduce((a, b) => a + b, 0); if (!total) continue;
-      store.days[k] = { sets, total, u }; delete store.tomb[k]; store.pending[k] = true; n++;
+      store.days[k] = { sets, total, u, ...(Number.isFinite(d.g) ? { g: d.g } : {}) }; delete store.tomb[k]; store.pending[k] = true; n++;
     }
     if (data.goal && data.goal.u > (store.goal.u || "")) { store.goal = { v: Number(data.goal.v) || 0, u: data.goal.u }; store.goalPending = true; }
+    for (const [key, e] of Object.entries(data.set || {})) if (e && e.u > ((store.set[key] || {}).u || "")) { store.set[key] = { v: e.v, u: e.u }; store.setPending[key] = true; }
     persist(); loadForm(); renderAll(); scheduleSync(100);
     toast(n ? `${n} Tag${n === 1 ? "" : "e"} importiert` : "Nichts Neues in der Datei");
   } catch (e) { toast("Die Datei ist kein Burpee-Backup."); }
@@ -303,6 +340,16 @@ function renderForm() {
     gh.textContent = tot >= g ? `Tagesziel von ${g} geschafft!` : `Noch ${g - tot} bis zum Tagesziel von ${g}.`;
   } else { $("prog").style.width = "0"; gh.classList.remove("done"); gh.textContent = "Setz unten ein Tagesziel, dann siehst du hier deinen Fortschritt."; }
   if (document.activeElement !== $("goalInput")) $("goalInput").value = g || "";
+  const wg = weekGoal(), wh = $("weekhint");
+  if (wg > 0) {
+    const now = new Date(), mon = addDays(now, -((now.getDay() + 6) % 7)); let wsum = 0;
+    for (let i = 0; i < 7; i++) { const e = days()[keyOf(addDays(mon, i))]; if (e) wsum += e.total; }
+    const left = Math.max(0, wg - wsum), daysLeft = 7 - ((now.getDay() + 6) % 7), pct = Math.round((wsum / wg) * 100);
+    wh.classList.toggle("done", left === 0);
+    wh.textContent = left === 0 ? `Wochenziel geschafft: ${nf.format(wsum)} von ${nf.format(wg)} (${pct} %).`
+      : `Woche: ${nf.format(wsum)} von ${nf.format(wg)} (${pct} %). Noch ${nf.format(left)}, also ${nf.format(Math.ceil(left / daysLeft))} pro Tag bis Sonntag.`;
+  } else { wh.classList.remove("done"); wh.textContent = ""; }
+  if (document.activeElement !== $("weekGoalInput")) $("weekGoalInput").value = wg || "";
 }
 function selectDay(k) {
   if (k > todayKey()) return;
@@ -526,6 +573,11 @@ let goalT;
 $("goalInput").addEventListener("input", () => {
   const v = parseInt($("goalInput").value, 10), g = isNaN(v) ? 0 : Math.max(0, Math.min(9999, v));
   clearTimeout(goalT); goalT = setTimeout(() => { setGoal(g); renderForm(); toast(g ? `Tagesziel: ${g}` : "Tagesziel entfernt"); }, 700);
+});
+let wgT;
+$("weekGoalInput").addEventListener("input", () => {
+  const v = parseInt($("weekGoalInput").value, 10), wg = isNaN(v) ? 0 : Math.max(0, Math.min(99999, v));
+  clearTimeout(wgT); wgT = setTimeout(() => { setSetting("weekGoal", wg); renderForm(); toast(wg ? `Wochenziel: ${nf.format(wg)}` : "Wochenziel entfernt"); }, 700);
 });
 $("connectBtn").onclick = connect;
 $("syncNowBtn").onclick = () => sync();
