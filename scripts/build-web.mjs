@@ -2,7 +2,7 @@
 // Die Web-App selbst bleibt build-frei und läuft direkt aus dem Repo-Root (GitHub Pages).
 import { cpSync, rmSync, mkdirSync } from "node:fs";
 
-const FILES = ["index.html", "app.js", "manifest.webmanifest", "sw.js"];
+const FILES = ["index.html", "app.js", "native.js", "manifest.webmanifest", "sw.js"];
 const DIRS = ["vendor", "icons"];
 
 rmSync("www", { recursive: true, force: true });

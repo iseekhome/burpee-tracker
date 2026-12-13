@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.2.0";
 const NSETS = 5;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");
@@ -15,6 +15,8 @@ const fmtShort = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
 const fmtTime = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const nf = new Intl.NumberFormat("de-DE");
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+// true inside the Android app (Capacitor), false in the browser / PWA
+const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 /* =====================================================================
    Local store (always the source the UI renders from)
@@ -37,6 +39,7 @@ function loadStore() {
 function persist() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
   catch (e) { setStatus("Speicher auf dem Gerät ist voll oder gesperrt.", "err"); }
+  document.dispatchEvent(new Event("burpee:changed")); // native.js plans reminders from this
 }
 function loadCfg() { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || null; } catch (e) { return null; } }
 function saveCfg(c) { cfg = c; try { c ? localStorage.setItem(CFG_KEY, JSON.stringify(c)) : localStorage.removeItem(CFG_KEY); } catch (e) {} }
@@ -164,7 +167,7 @@ const unb64url = (s) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
 let pairTimer;
 function showPair() {
   if (!cfg || typeof qrcode !== "function") { toast("QR-Code nicht verfügbar."); return; }
-  const url = location.origin + location.pathname + "#connect=" + b64url(JSON.stringify({ u: cfg.url, t: cfg.token }));
+  const url = (IS_NATIVE ? PAGES_URL : location.origin + location.pathname) + "#connect=" + b64url(JSON.stringify({ u: cfg.url, t: cfg.token }));
   const qr = qrcode(0, "L"); qr.addData(url); qr.make();
   const n = qr.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
@@ -173,13 +176,27 @@ function showPair() {
   clearTimeout(pairTimer); pairTimer = setTimeout(hidePair, 120000); // don't leave the token on screen
 }
 function hidePair() { clearTimeout(pairTimer); $("qr").textContent = ""; $("pairBox").hidden = true; renderSync(); }
+const PAGES_URL = "https://iseekhome.github.io/burpee-tracker/";
+function parsePair(code) {
+  try { const j = JSON.parse(unb64url(code)); if (j && typeof j.u === "string" && typeof j.t === "string") return j; } catch (e) {}
+  return null;
+}
 function readPairHash() {
   const m = location.hash.match(/^#connect=([A-Za-z0-9_-]+)$/);
   if (!m) return null;
   history.replaceState(null, "", location.pathname + "#einstellungen");
-  try { const j = JSON.parse(unb64url(m[1])); if (j && typeof j.u === "string" && typeof j.t === "string") return j; } catch (e) {}
-  toast("Der QR-Code ist ungültig.");
-  return null;
+  const j = parsePair(m[1]);
+  if (!j) { toast("Der QR-Code ist ungültig."); return null; }
+  // Android browser: offer to hand the same credentials to the installed app
+  if (!IS_NATIVE && /Android/i.test(navigator.userAgent)) { $("openAppLink").href = "burpees://connect?d=" + m[1]; $("openAppLink").hidden = false; }
+  return j;
+}
+// Android app opened via burpees://connect?d=… (link from the web page above)
+function pairFromAppUrl(url) {
+  const m = /^burpees:\/\/connect\?d=([A-Za-z0-9_-]+)/.exec(url || "");
+  const j = m && parsePair(m[1]);
+  if (!j) return;
+  showTab("einstellungen"); $("dbUrl").value = j.u; $("dbToken").value = j.t; connect();
 }
 
 async function connect() {
@@ -532,6 +549,7 @@ fromHash(); loadForm(); renderAll();
 if (pairing) { $("dbUrl").value = pairing.u; $("dbToken").value = pairing.t; connect(); }
 else scheduleSync(50);
 
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+// The Android app ships its files inside the APK, so no service worker there.
+if (!IS_NATIVE && "serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }

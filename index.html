@@ -93,6 +93,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .goalhint{font-size:.85rem;color:var(--muted);width:100%}
 .goalhint.done{color:var(--good);font-weight:600}
 .actions{display:flex;gap:8px;align-items:center}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12px}
 .btn{height:46px;padding:0 22px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:var(--raised);color:var(--fg);border:1px solid var(--line);font-weight:600}
@@ -145,6 +146,10 @@ tr.pick:hover td{background:var(--raised)}
 .field input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;padding:0 12px;min-width:0}
 .field input:focus{border-color:var(--accent);outline:none}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toggle{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:15px}
+.toggle input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.toggle span{flex:1}
+.toggle input[type=time]{background:var(--raised);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color-scheme:dark}
 .help{font-size:.85rem;color:var(--muted);margin:0}
 .help ol{margin:6px 0 0;padding-left:20px}
 .help code{background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:.8rem;color:var(--fg)}
@@ -279,6 +284,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     </div>
     <button class="btn ghost" id="pairBtn" type="button" hidden>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-3px;margin-right:8px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>Anderes Gerät verbinden</button>
+    <a class="btn" id="openAppLink" hidden>In der Burpees-App öffnen</a>
     <div class="pair" id="pairBox" hidden>
       <p class="help">Scanne den Code mit der Kamera des anderen Geräts. Die App öffnet sich dort und verbindet sich von selbst. <strong>Zeig den Code niemandem sonst</strong>: Er enthält dein Token.</p>
       <div class="qr" id="qr" role="img" aria-label="QR-Code zum Verbinden eines weiteren Geräts"></div>
@@ -292,6 +298,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
         <li>Beides hier eintragen, auf jedem Gerät einmal.</li>
       </ol>
     </div>
+  </section>
+  <section class="card" aria-labelledby="h-notify" id="notifyCard" hidden>
+    <div class="card-head"><h2 id="h-notify">Erinnerungen</h2><span class="status" id="nStatus"></span></div>
+    <label class="toggle"><input type="checkbox" id="nEvening"> <span>Abend-Erinnerung mit Wochenstand</span>
+      <input type="time" id="nEveningTime" value="19:00" aria-label="Uhrzeit der Abend-Erinnerung"></label>
+    <div class="row" id="nPermRow" hidden><p class="help">Benachrichtigungen sind noch nicht erlaubt.</p><button class="btn" id="nPermBtn" type="button">Erlauben</button></div>
+    <div class="row" id="nExactRow" hidden><p class="help">Damit die Erinnerung pünktlich kommt, braucht die App „Wecker &amp; Erinnerungen“.</p><button class="btn ghost" id="nExactBtn" type="button">Einstellung öffnen</button></div>
+    <div class="row"><button class="btn ghost" id="nTestBtn" type="button">Test-Benachrichtigung</button></div>
+    <p class="help">Kommt nichts an? In den Android-Einstellungen unter Apps → Burpees → Akku auf „Nicht eingeschränkt“ stellen.</p>
   </section>
   <section class="card" aria-labelledby="h-backup">
     <div class="card-head"><h2 id="h-backup">Backup</h2></div>
@@ -308,5 +323,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/qrcode.js"></script>
 <script src="app.js"></script>
+<script src="native.js"></script>
 </body>
 </html>

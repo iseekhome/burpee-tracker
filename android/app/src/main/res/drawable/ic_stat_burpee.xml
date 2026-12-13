@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Benachrichtigungs-Symbol (Statusleiste): weiße Burpee-Figur, Android färbt sie selbst ein -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="36" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M256,214V300M256,230L196,164M256,230L316,164M256,300L214,370M256,300L298,370"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M256,176m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0"/>
+</vector>
