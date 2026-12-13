@@ -523,7 +523,7 @@ function renderTable() {
     tb.append(tr);
   });
 }
-function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); }
+function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); window.renderGlory?.(); }
 
 /* ---------- misc ---------- */
 function setStatus(t, kind) { $("status").textContent = t; $("status").className = "status " + (kind || ""); }
@@ -536,6 +536,7 @@ function showTab(tab, subTab, fromHashChange) {
   $("panel-erfassen").hidden = tab !== "erfassen";
   $("panel-auswerten").hidden = tab !== "auswerten";
   $("panel-einstellungen").hidden = tab !== "einstellungen";
+  const pr = $("panel-ruhm"); if (pr) pr.hidden = tab !== "ruhm";
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === sub)));
   document.querySelectorAll("[data-sub-panel]").forEach(p => p.hidden = p.dataset.subPanel !== sub);
@@ -545,11 +546,13 @@ function showTab(tab, subTab, fromHashChange) {
   if (!fromHashChange && location.hash !== h) history.replaceState(null, "", h);
   window.scrollTo(0, 0);
   if (tab === "auswerten") renderCharts();
+  if (tab === "ruhm") window.renderGlory?.();
 }
 function fromHash() {
   const h = location.hash.slice(1);
   if (["tag", "woche", "tabelle"].includes(h)) showTab("auswerten", h, true);
   else if (h === "einstellungen") showTab("einstellungen", null, true);
+  else if (h === "ruhm" && $("panel-ruhm")) showTab("ruhm", null, true);
   else showTab("erfassen", null, true);
 }
 

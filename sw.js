@@ -3,7 +3,7 @@
 // Requests to other origins (the Turso database) are never touched.
 const CACHE = "burpee-v3";
 const ASSETS = ["./", "./index.html", "./app.js",
-  "./native.js", "./vendor/qrcode.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
+  "./native.js", "./points.js", "./glory.js", "./glory.css", "./vendor/qrcode.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
