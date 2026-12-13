@@ -34,8 +34,14 @@
   // Text for the evening message of day d, from what is known right now.
   function eveningText(d) {
     const k = keyOf(d), tk = todayKey(), g = goal();
-    const wk = weekTotal(mondayOf(d), tk < k ? tk : k);
-    const weekLine = wk > 0 ? `Diese Woche bisher: ${nf.format(wk)} Burpees.` : "Neue Woche, neue Runde.";
+    const wk = weekTotal(mondayOf(d), tk < k ? tk : k), wg = weekGoal();
+    let weekLine;
+    if (wg > 0) {
+      // wie die Ziele-Karte: Stand, Prozent und was pro Tag (inkl. heute) bis Sonntag noch fehlt
+      const left = Math.max(0, wg - wk), daysLeft = 7 - ((d.getDay() + 6) % 7), pct = Math.round((wk / wg) * 100);
+      weekLine = left === 0 ? `Wochenziel geschafft: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %).`
+        : `Woche: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %). Noch ${nf.format(left)}, also ${nf.format(Math.ceil(left / daysLeft))} pro Tag bis Sonntag.`;
+    } else weekLine = wk > 0 ? `Diese Woche bisher: ${nf.format(wk)} Burpees.` : "Neue Woche, neue Runde.";
     const e = k === tk ? days()[k] : null;
     if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: `${e.total} Burpees heute. ${weekLine}` };
     if (e) return { title: `${e.total} Burpees heute`, body: g ? `Noch ${g - e.total} bis zum Tagesziel. ${weekLine}` : weekLine };

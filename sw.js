@@ -1,7 +1,7 @@
 // Offline cache for the app shell. Stale-while-revalidate: the app opens
 // instantly from cache and picks up a new version on the next start.
 // Requests to other origins (the Turso database) are never touched.
-const CACHE = "burpee-v3";
+const CACHE = "burpee-v4";
 const ASSETS = ["./", "./index.html", "./app.js",
   "./native.js", "./points.js", "./glory.js", "./glory.css", "./vendor/qrcode.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
 
