@@ -161,6 +161,25 @@ tr.pick:hover td{background:var(--raised)}
 .qr{background:#fff;padding:14px;border-radius:14px;width:min(300px,100%)}
 .qr svg{display:block;width:100%;height:auto}
 
+/* Gewicht */
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:8px}
+.wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:dark}
+.wrow #wKg{font-size:1.35rem;font-weight:600;text-align:center}
+.wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.wlist li{display:flex;align-items:center;gap:4px;background:var(--raised);border:1px solid var(--line);border-radius:10px}
+.wlist li.on{border-color:var(--accent)}
+.wpick{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:2px 10px;flex-wrap:wrap;background:none;border:0;color:var(--fg);font:inherit;text-align:left;padding:6px 12px;cursor:pointer}
+.wpick span,.wpick small{color:var(--muted)} .wpick small{font-size:.75rem}
+.note{font-size:.85rem;color:var(--warn);margin:0}
+.gfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
+.gfields input,.gfields select{width:100%}
+.field select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;padding:0 10px;min-width:0}
+.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.legend i.wtr{height:0;border-top:3px solid var(--accent);border-radius:0;background:none;width:16px}
+.legend i.wpr{height:0;border-top:2px dotted var(--accent);border-radius:0;background:none;width:16px}
+.legend i.wbd{background:var(--goal);opacity:.4}
+@media (max-width:540px){.subtabs button{font-size:.8rem;padding:9px 2px}}
+
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:#0f172a;color:var(--fg);border:1px solid var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.5);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:50;max-width:calc(100vw - 32px);pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -226,6 +245,19 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <div class="goalhint" id="weekhint"></div>
     </div>
   </section>
+  <section class="card" id="weightCard" aria-labelledby="h-weight">
+    <div class="card-head"><h2 id="h-weight">Gewicht</h2><span class="status" id="wTrend"></span></div>
+    <div class="wrow">
+      <div class="field"><label for="wKg">kg</label><input id="wKg" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+      <div class="field"><label for="wDate">Datum</label><input id="wDate" type="date"></div>
+      <div class="field"><label for="wTime">Uhrzeit</label><input id="wTime" type="time"></div>
+    </div>
+    <p class="note" id="wWarn" role="alert" hidden></p>
+    <div class="row"><button class="btn" id="wSave" type="button">Speichern</button><button class="link" id="wCancel" type="button" hidden>Abbrechen</button>
+      <button class="link" id="wGoalLink" type="button">Abnehmziel eintragen</button></div>
+    <ul class="wlist" id="wList" hidden></ul>
+    <p class="help" id="wHint"></p>
+  </section>
   <section class="card">
     <h2>Ziele</h2>
     <div class="goals">
@@ -239,10 +271,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <nav class="subtabs" role="tablist" aria-label="Auswertung">
     <button type="button" role="tab" data-sub="tag" aria-selected="true">pro Tag</button>
     <button type="button" role="tab" data-sub="woche" aria-selected="false">pro Woche</button>
+    <button type="button" role="tab" data-sub="gewicht" aria-selected="false">Gewicht</button>
     <button type="button" role="tab" data-sub="tabelle" aria-selected="false">Tabelle</button>
   </nav>
 
-  <section class="stats" aria-label="Kennzahlen">
+  <section class="stats" id="burpeeStats" aria-label="Kennzahlen">
     <div class="stat"><small>Diese Woche</small><b id="sWeek">0</b><em id="sWeekSub">Mo–So</em></div>
     <div class="stat"><small>Bester Tag</small><b id="sBest">0</b><em id="sBestSub">–</em></div>
     <div class="stat"><small>Ø Trainingstag</small><b id="sAvg">0</b><em id="sAvgSub">–</em></div>
@@ -270,6 +303,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <div class="chart" id="chartWeek"></div>
   </section>
 
+  <div class="panel" id="wPanel" data-sub-panel="gewicht" hidden>
+    <section class="card" id="wEmpty"><p class="help">Noch kein Gewicht eingetragen. Unter „Erfassen“ legst du los, am besten morgens und nüchtern.</p></section>
+    <section class="stats" id="wTiles" aria-label="Kennzahlen Gewicht"></section>
+    <section class="card" id="wChartCard" aria-labelledby="h-wchart">
+      <div class="card-head"><h2 id="h-wchart">Gewicht</h2>
+        <div class="seg" role="group" aria-label="Zeitebene">
+          <button type="button" data-w="tag" aria-pressed="true">Tag</button><button type="button" data-w="woche" aria-pressed="false">Woche</button><button type="button" data-w="monat" aria-pressed="false">Monat</button><button type="button" data-w="gesamt" aria-pressed="false">Gesamt</button>
+        </div>
+      </div>
+      <p class="note" id="wNote" hidden></p>
+      <div class="chart" id="wChart"></div>
+      <div class="card-head"><div class="legend"><span><i class="wpt"></i><span id="wLegPoint">Messung</span></span><span><i class="wtr"></i>Trend</span><span id="wLegBand"><i class="wbd"></i>Zielkorridor</span><span id="wLegProj"><i class="wpr"></i>Prognose</span></div><span class="since" id="wSince"></span></div>
+      <div class="tablewrap"><table id="wTable"></table></div>
+    </section>
+  </div>
+
   <section class="card" aria-labelledby="h-hist" data-sub-panel="tabelle" hidden>
     <div class="card-head"><h2 id="h-hist">Alle Tage</h2><span class="since">Tippen zum Bearbeiten</span></div>
     <div class="tablewrap"><table><thead><tr><th>Datum</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Summe</th></tr></thead><tbody id="tbody"></tbody></table></div>
@@ -277,6 +326,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  </div>
 
  <div class="panel" id="panel-einstellungen" hidden>
+  <section class="card" id="goalCard" aria-labelledby="h-goal">
+    <div class="card-head"><h2 id="h-goal">Abnehmziel</h2><span class="status" id="gStatus" role="alert"></span></div>
+    <p class="help">Die Waage sinkt vor allem über die Essensmenge. Burpees halten dich fit und helfen später, das Gewicht zu halten. Bewertet wird nur der Trend, nie eine einzelne Messung. Er reagiert absichtlich langsam und liegt beim Abnehmen etwas über deiner letzten Messung.</p>
+    <div class="gfields">
+      <div class="field"><label for="gStart">Start (kg)</label><input id="gStart" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="gTarget">Ziel (kg)</label><input id="gTarget" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="gWeeks">Dauer (Wochen)</label><input id="gWeeks" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="gHeight">Größe (cm)</label><input id="gHeight" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="gTime">Wiegezeit</label><input id="gTime" type="time"></div>
+      <div class="field"><label for="gAge">Alter (optional)</label><input id="gAge" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="gSex">Geschlecht (optional)</label><select id="gSex"><option value="">keine Angabe</option><option value="m">männlich</option><option value="w">weiblich</option></select></div>
+    </div>
+    <p class="help">Die Challenge startet mit deinem ersten Burpee-Tag. In Wochen mit zu wenig Burpees rückt das Zieldatum nach hinten. Alter und Geschlecht dienen nur der groben Kalorienschätzung.</p>
+    <div class="help" id="gInfo" hidden></div>
+    <div class="row"><button class="btn" id="gSave" type="button">Ziel speichern</button></div>
+  </section>
   <section class="card" aria-labelledby="h-sync">
     <div class="card-head"><h2 id="h-sync">Sync mit Turso</h2><span class="status" id="syncStatus"></span></div>
     <p class="help">Deine Einträge liegen immer auf diesem Gerät. Mit einer Turso-Datenbank werden sie zusätzlich zwischen Handy und PC abgeglichen. URL und Token bleiben nur auf diesem Gerät gespeichert.</p>
@@ -308,6 +373,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <div class="card-head"><h2 id="h-notify">Erinnerungen</h2><span class="status" id="nStatus"></span></div>
     <label class="toggle"><input type="checkbox" id="nEvening"> <span>Abend-Erinnerung mit Wochenstand</span>
       <input type="time" id="nEveningTime" value="19:00" aria-label="Uhrzeit der Abend-Erinnerung"></label>
+    <label class="toggle"><input type="checkbox" id="nWeigh"> <span id="nWeighText">Wiege-Erinnerung am Morgen</span></label>
     <div class="row" id="nPermRow" hidden><p class="help">Benachrichtigungen sind noch nicht erlaubt.</p><button class="btn" id="nPermBtn" type="button">Erlauben</button></div>
     <div class="row" id="nExactRow" hidden><p class="help">Damit die Erinnerung pünktlich kommt, braucht die App „Wecker &amp; Erinnerungen“.</p><button class="btn ghost" id="nExactBtn" type="button">Einstellung öffnen</button></div>
     <div class="row"><button class="btn ghost" id="nTestBtn" type="button">Test-Benachrichtigung</button></div>
@@ -328,7 +394,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/qrcode.js"></script>
 <script src="points.js"></script>
+<script src="weight.js"></script>
 <script src="app.js"></script>
+<script src="weight-ui.js"></script>
 <script src="glory.js"></script>
 <script src="native.js"></script>
 </body>

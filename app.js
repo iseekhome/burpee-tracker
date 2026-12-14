@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "1.2.2";
+const APP_VERSION = "1.3.0";
 const NSETS = 5;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");
@@ -15,6 +15,7 @@ const fmtShort = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
 const fmtTime = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const nf = new Intl.NumberFormat("de-DE");
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 // true inside the Android app (Capacitor), false in the browser / PWA
 const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -27,6 +28,7 @@ const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && wi
    goalPending: bool
    set:   { key: { v, u } }                 further synced settings (weekGoal, seen)
    setPending: { key: true }
+   weights: { id: { at:"YYYY-MM-DDTHH:MM" (Ortszeit), g:Gramm, u } }   wTomb / wPending wie tomb / pending
    ===================================================================== */
 const STORE_KEY = "burpee.store.v1";
 const CFG_KEY = "burpee.sync.v1";
@@ -34,7 +36,7 @@ let store = loadStore();
 let cfg = loadCfg();
 
 function loadStore() {
-  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, set: {}, setPending: {}, lastSync: "" };
+  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, set: {}, setPending: {}, weights: {}, wTomb: {}, wPending: {}, lastSync: "" };
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && s.days ? Object.assign(empty, s) : empty; }
   catch (e) { return empty; }
 }
@@ -61,6 +63,25 @@ function setGoal(v) { store.goal = { v, u: nowIso() }; store.goalPending = true;
 const getSetting = (key, dflt) => (store.set[key] ? store.set[key].v : dflt);
 function setSetting(key, v) { store.set[key] = { v, u: nowIso() }; store.setPending[key] = true; persist(); scheduleSync(); }
 const weekGoal = () => Number(getSetting("weekGoal", 0)) || 0;
+// Verlauf des Wochenziels [[datum, ziel], …], damit alte Wochen an ihrem damaligen Ziel gemessen werden
+function setWeekGoal(v) {
+  const tk = todayKey(), old = weekGoal();
+  const log = getSetting("weekGoalLog", null) || (old ? [["", old]] : []);
+  setSetting("weekGoalLog", [...log.filter(e => e[0] !== tk), [tk, v]]);
+  setSetting("weekGoal", v);
+}
+function weekGoalFor(monday) {
+  const sun = keyOf(addDays(fromKey(monday), 6)), log = getSetting("weekGoalLog", null);
+  if (!log || !log.length) return weekGoal();
+  return (log.filter(e => e[0] <= sun).at(-1) || log[0])[1];
+}
+
+function putWeight(id, at, grams) {
+  store.weights[id] = { at, g: Math.round(grams), u: nowIso() }; delete store.wTomb[id];
+  store.wPending[id] = true; persist(); scheduleSync();
+}
+function delWeight(id) { delete store.weights[id]; store.wTomb[id] = nowIso(); store.wPending[id] = true; persist(); scheduleSync(); }
+const weightList = () => Object.entries(store.weights).map(([id, w]) => ({ id, at: w.at, g: w.g })).sort((a, b) => (a.at < b.at ? -1 : 1));
 
 /* =====================================================================
    Turso sync over the HTTP pipeline API (no library needed)
@@ -94,7 +115,12 @@ async function turso(c, stmts) {
 const SCHEMA = [
   { sql: "CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, sets TEXT NOT NULL, total INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
   { sql: "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)" },
+  // v1.3: Gewicht. Eigene Tabelle, ältere App-Versionen sehen sie einfach nicht.
+  { sql: "CREATE TABLE IF NOT EXISTS weights (id TEXT PRIMARY KEY, at TEXT NOT NULL, grams INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
 ];
+const UPSERT_WEIGHT = "INSERT INTO weights (id, at, grams, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
+  "ON CONFLICT(id) DO UPDATE SET at = excluded.at, grams = excluded.grams, updated_at = excluded.updated_at, deleted = excluded.deleted " +
+  "WHERE excluded.updated_at > weights.updated_at";
 // v1.2: days.goal = daily goal that applied when the day was saved (NULL for older rows)
 const MIGRATE_GOAL_COL = "ALTER TABLE days ADD COLUMN goal INTEGER";
 const UPSERT_DAY = "INSERT INTO days (date, sets, total, updated_at, deleted, goal) VALUES (?, ?, ?, ?, ?, ?) " +
@@ -109,7 +135,7 @@ function scheduleSync(delay = 600) { if (!cfg) { renderSync(); return; } clearTi
 let schemaOk = false;
 async function ensureSchema(c) {
   if (schemaOk) return;
-  const [, , cols] = await turso(c, [...SCHEMA, { sql: "PRAGMA table_info(days)" }]);
+  const cols = (await turso(c, [...SCHEMA, { sql: "PRAGMA table_info(days)" }])).at(-1);
   if (!cols.some(r => r.name === "goal")) {
     try { await turso(c, [{ sql: MIGRATE_GOAL_COL }]); }
     catch (e) { if (!/duplicate column/i.test(e.message)) throw e; } // another device was faster
@@ -138,16 +164,33 @@ async function sync() {
     const e = store.set[key]; if (!e) { delete store.setPending[key]; continue; }
     stmts.push({ sql: UPSERT_SETTING, args: [key, JSON.stringify(e.v), e.u] }); setSent[key] = e.u;
   }
+  const wSent = {};
+  for (const id of Object.keys(store.wPending)) {
+    const w = store.weights[id], t = store.wTomb[id];
+    if (w) { stmts.push({ sql: UPSERT_WEIGHT, args: [id, w.at, w.g, w.u, 0] }); wSent[id] = w.u; }
+    else if (t) { stmts.push({ sql: UPSERT_WEIGHT, args: [id, "", 0, t, 1] }); wSent[id] = t; }
+    else delete store.wPending[id];
+  }
   const nPush = stmts.length;
   stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted, goal FROM days" });
   stmts.push({ sql: "SELECT key, value, updated_at FROM settings" });
+  stmts.push({ sql: "SELECT id, at, grams, updated_at, deleted FROM weights" });
   try {
     const res = await turso(cfg, stmts);
-    const remoteDays = res[nPush], remoteSettings = res[nPush + 1];
+    const remoteDays = res[nPush], remoteSettings = res[nPush + 1], remoteWeights = res[nPush + 2];
     for (const [k, u] of Object.entries(sent)) { const cur = store.days[k] ? store.days[k].u : store.tomb[k]; if (cur === u) delete store.pending[k]; }
     if (goalSent && store.goal.u === goalSent) store.goalPending = false;
     for (const [key, u] of Object.entries(setSent)) if (store.set[key] && store.set[key].u === u) delete store.setPending[key];
+    for (const [id, u] of Object.entries(wSent)) if ((store.weights[id] ? store.weights[id].u : store.wTomb[id]) === u) delete store.wPending[id];
     let changed = false;
+    for (const r of remoteWeights) {
+      const localU = store.weights[r.id] ? store.weights[r.id].u : (store.wTomb[r.id] || "");
+      if (store.wPending[r.id] || r.updated_at <= localU) continue;
+      if (Number(r.deleted)) { delete store.weights[r.id]; store.wTomb[r.id] = r.updated_at; }
+      else if (AT_RE.test(r.at) && Number(r.grams) > 0) { store.weights[r.id] = { at: r.at, g: Number(r.grams), u: r.updated_at }; delete store.wTomb[r.id]; }
+      else continue;
+      changed = true;
+    }
     for (const r of remoteDays) {
       if (!KEY_RE.test(r.date) || store.pending[r.date]) continue;
       const localU = store.days[r.date] ? store.days[r.date].u : (store.tomb[r.date] || "");
@@ -247,6 +290,7 @@ async function connect() {
   for (const k of Object.keys(store.tomb)) store.pending[k] = true;
   if (store.goal.u) store.goalPending = true;
   for (const key of Object.keys(store.set)) store.setPending[key] = true;
+  for (const id of [...Object.keys(store.weights), ...Object.keys(store.wTomb)]) store.wPending[id] = true;
   schemaOk = false;
   persist(); toast("Verbunden"); await sync();
 }
@@ -257,10 +301,16 @@ function disconnect() {
 /* =====================================================================
    Backup
    ===================================================================== */
-function exportData() {
-  const data = { app: "burpee-tracker", version: 1, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `burpees-${todayKey()}.json`;
+async function exportData() {
+  const data = { app: "burpee-tracker", version: 2, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set, weights: store.weights, wTomb: store.wTomb };
+  const text = JSON.stringify(data, null, 2), name = `burpees-${todayKey()}.json`;
+  if (IS_NATIVE) { // der Download-Weg unten geht in der Android-App nicht, dort öffnet sich der Speichern-Dialog
+    try { const r = await window.Capacitor.Plugins.SaveFile.save({ name, text }); if (r.saved) toast("Backup gespeichert"); }
+    catch (e) { toast("Backup konnte nicht gespeichert werden."); }
+    return;
+  }
+  const blob = new Blob([text], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function importData(file) {
@@ -277,8 +327,15 @@ async function importData(file) {
     }
     if (data.goal && data.goal.u > (store.goal.u || "")) { store.goal = { v: Number(data.goal.v) || 0, u: data.goal.u }; store.goalPending = true; }
     for (const [key, e] of Object.entries(data.set || {})) if (e && e.u > ((store.set[key] || {}).u || "")) { store.set[key] = { v: e.v, u: e.u }; store.setPending[key] = true; }
+    let nw = 0;
+    for (const [id, w] of Object.entries(data.weights || {})) {
+      const localU = store.weights[id] ? store.weights[id].u : (store.wTomb[id] || "");
+      if (!w || !AT_RE.test(w.at) || !(w.g > 0) || !(w.u > localU)) continue;
+      store.weights[id] = { at: w.at, g: Math.round(w.g), u: w.u }; delete store.wTomb[id]; store.wPending[id] = true; nw++;
+    }
     persist(); loadForm(); renderAll(); scheduleSync(100);
-    toast(n ? `${n} Tag${n === 1 ? "" : "e"} importiert` : "Nichts Neues in der Datei");
+    const parts = [n && `${n} Tag${n === 1 ? "" : "e"}`, nw && `${nw} Messung${nw === 1 ? "" : "en"}`].filter(Boolean);
+    toast(parts.length ? parts.join(" und ") + " importiert" : "Nichts Neues in der Datei");
   } catch (e) { toast("Die Datei ist kein Burpee-Backup."); }
 }
 
@@ -355,7 +412,7 @@ function selectDay(k) {
   if (k > todayKey()) return;
   if (dirty && k !== selKey && !confirmLeave()) return;
   selKey = k; const d = fromKey(k); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
-  loadForm(); renderCal();
+  loadForm(); renderCal(); window.weightDay?.();
 }
 let leaveWarned = false;
 function confirmLeave() {
@@ -484,6 +541,7 @@ function barChart(el, data, opts) {
 const firstKey = () => Object.keys(days()).sort()[0] || null;
 function renderCharts() {
   if ($("panel-auswerten").hidden) return;
+  window.renderWeightStats?.();
   const tk = todayKey(), dayData = [], fk = firstKey(), g = goal();
   $("legGoal").hidden = !(g > 0);
   // never show days before the first entry
@@ -523,7 +581,7 @@ function renderTable() {
     tb.append(tr);
   });
 }
-function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); window.renderGlory?.(); }
+function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); window.renderGlory?.(); window.renderWeight?.(); }
 
 /* ---------- misc ---------- */
 function setStatus(t, kind) { $("status").textContent = t; $("status").className = "status " + (kind || ""); }
@@ -540,6 +598,7 @@ function showTab(tab, subTab, fromHashChange) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === sub)));
   document.querySelectorAll("[data-sub-panel]").forEach(p => p.hidden = p.dataset.subPanel !== sub);
+  $("burpeeStats").hidden = sub === "gewicht";
   if (tab !== "erfassen") closeCal();
   if (tab === "einstellungen" && cfg) { $("dbUrl").value = cfg.url; $("dbToken").value = cfg.token; }
   const h = "#" + (tab === "auswerten" ? sub : tab);
@@ -550,7 +609,7 @@ function showTab(tab, subTab, fromHashChange) {
 }
 function fromHash() {
   const h = location.hash.slice(1);
-  if (["tag", "woche", "tabelle"].includes(h)) showTab("auswerten", h, true);
+  if (["tag", "woche", "gewicht", "tabelle"].includes(h)) showTab("auswerten", h, true);
   else if (h === "einstellungen") showTab("einstellungen", null, true);
   else if (h === "ruhm" && $("panel-ruhm")) showTab("ruhm", null, true);
   else showTab("erfassen", null, true);
@@ -571,7 +630,7 @@ $("calToday").onclick = () => { selectDay(todayKey()); closeCal(); };
 document.addEventListener("click", (e) => { if (!$("cal").hidden && !e.target.closest("#cal") && !e.target.closest("#dateBtn")) closeCal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCal(); });
 $("saveBtn").onclick = save; $("delBtn").onclick = del;
-document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { range = +b.dataset.r; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderCharts(); });
+document.querySelectorAll(".seg button[data-r]").forEach(b => b.onclick = () => { range = +b.dataset.r; document.querySelectorAll(".seg button[data-r]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderCharts(); });
 let goalT;
 $("goalInput").addEventListener("input", () => {
   const v = parseInt($("goalInput").value, 10), g = isNaN(v) ? 0 : Math.max(0, Math.min(9999, v));
@@ -580,7 +639,7 @@ $("goalInput").addEventListener("input", () => {
 let wgT;
 $("weekGoalInput").addEventListener("input", () => {
   const v = parseInt($("weekGoalInput").value, 10), wg = isNaN(v) ? 0 : Math.max(0, Math.min(99999, v));
-  clearTimeout(wgT); wgT = setTimeout(() => { setSetting("weekGoal", wg); renderForm(); toast(wg ? `Wochenziel: ${nf.format(wg)}` : "Wochenziel entfernt"); }, 700);
+  clearTimeout(wgT); wgT = setTimeout(() => { setWeekGoal(wg); renderAll(); toast(wg ? `Wochenziel: ${nf.format(wg)}` : "Wochenziel entfernt"); }, 700);
 });
 $("connectBtn").onclick = connect;
 $("syncNowBtn").onclick = () => sync();

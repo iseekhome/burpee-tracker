@@ -16,10 +16,10 @@
 
   const NKEY = "burpee.notify.v1";
   const DAYS_AHEAD = 14;
-  const ID_EVENING = 1000, ID_TEST = 9000;
+  const ID_EVENING = 1000, ID_WEIGH = 1100, ID_PLANNED_END = 1200, ID_TEST = 9000;
   const CHANNEL = "reminders";
 
-  let ncfg = Object.assign({ evening: true, eveningTime: "19:00", asked: false }, readJson(NKEY));
+  let ncfg = Object.assign({ evening: true, eveningTime: "19:00", weigh: true, asked: false }, readJson(NKEY));
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function saveN() { try { localStorage.setItem(NKEY, JSON.stringify(ncfg)); } catch (e) {} }
 
@@ -51,6 +51,17 @@
   }
 
 
+  // Wiege-Erinnerung für Tag k, oder null: heute schon gewogen bzw. Gewicht wird (noch) nicht genutzt.
+  const weighAt = () => (getSetting("profile", null) || {}).weighTime || "07:30";
+  const WEIGH = ["Kurz auf die Waage, dann Kaffee.", "Zahl ablesen, eintragen, fertig.", "Nur der Trend zählt. Die Waage will trotzdem Hallo sagen.", "Zehn Sekunden für den Trend.", "Barfuß, nüchtern, unbeeindruckt."];
+  const SHY = ["Deine Waage fragt, ob ihr noch Freunde seid.", "Die Waage hat eine Vermisstenanzeige aufgegeben.", "Auf der Waage wächst schon Moos."];
+  function weighText(k) {
+    const list = weightList(); if (!list.length && !getSetting("profile", null)) return null;
+    const last = list.length ? list.at(-1).at.slice(0, 10) : null; if (last === k) return null;
+    const n = last ? Weight.diffDays(last, k) : 0, i = fromKey(k).getDate();
+    return n >= 7 ? { title: `${n} Tage ohne Waage`, body: SHY[i % SHY.length] } : { title: "Ab auf die Waage", body: WEIGH[i % WEIGH.length] };
+  }
+
   let planT;
   function planSoon() { clearTimeout(planT); planT = setTimeout(plan, 800); }
 
@@ -58,13 +69,14 @@
     try {
       const perm = await LN.checkPermissions();
       const pending = (await LN.getPending()).notifications || [];
-      const ours = pending.filter(n => n.id >= ID_EVENING && n.id < ID_EVENING + 100);
+      const ours = pending.filter(n => n.id >= ID_EVENING && n.id < ID_PLANNED_END);
       if (ours.length) await LN.cancel({ notifications: ours.map(n => ({ id: n.id })) });
-      if (perm.display !== "granted" || !ncfg.evening) return renderN();
+      if (perm.display !== "granted") return renderN();
       const now = new Date(), list = [];
       for (let i = 0; i < DAYS_AHEAD; i++) {
-        const d = addDays(now, i), at = atTime(d, ncfg.eveningTime);
-        if (at <= now) continue;
+        const d = addDays(now, i), at = atTime(d, ncfg.eveningTime), w = ncfg.weigh && weighText(keyOf(d)), wAt = atTime(d, weighAt());
+        if (w && wAt > now) list.push({ id: ID_WEIGH + i, title: w.title, body: w.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee", schedule: { at: wAt, allowWhileIdle: true } });
+        if (!ncfg.evening || at <= now) continue;
         const t = eveningText(d);
         list.push({ id: ID_EVENING + i, title: t.title, body: t.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee",
           schedule: { at, allowWhileIdle: true } });
@@ -95,16 +107,18 @@
     card.hidden = false;
     $("nEvening").checked = !!ncfg.evening;
     $("nEveningTime").value = ncfg.eveningTime;
+    $("nWeigh").checked = !!ncfg.weigh; $("nWeighText").textContent = `Wiege-Erinnerung um ${weighAt()} Uhr (Uhrzeit unter „Abnehmziel“)`;
     let perm = "prompt", exact = "granted";
     try { perm = (await LN.checkPermissions()).display; } catch (e) {}
     try { exact = (await LN.checkExactNotificationSetting()).exact_alarm; } catch (e) {}
     $("nPermRow").hidden = perm === "granted";
     $("nExactRow").hidden = exact === "granted" || perm !== "granted";
-    try { const p = (await LN.getPending()).notifications || []; const n = p.filter(x => x.id >= ID_EVENING && x.id < ID_EVENING + 100).length;
+    try { const p = (await LN.getPending()).notifications || []; const n = p.filter(x => x.id >= ID_EVENING && x.id < ID_PLANNED_END).length;
       $("nStatus").textContent = perm !== "granted" ? "Aus" : n ? `${n} geplant` : "Keine geplant"; } catch (e) {}
   }
 
   $("nEvening").onchange = async (e) => { ncfg.evening = e.target.checked; saveN(); if (ncfg.evening) await ensurePermission(); plan(); };
+  $("nWeigh").onchange = async (e) => { ncfg.weigh = e.target.checked; saveN(); if (ncfg.weigh) await ensurePermission(); plan(); };
   $("nEveningTime").onchange = (e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) { ncfg.eveningTime = e.target.value; saveN(); plan(); } };
   $("nTestBtn").onclick = () => test().catch(() => toast("Test fehlgeschlagen"));
   $("nPermBtn").onclick = async () => { await ensurePermission(); plan(); };

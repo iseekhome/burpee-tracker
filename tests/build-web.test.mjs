@@ -14,5 +14,5 @@ test("build:web kopiert alle Dateien, die index.html lädt", () => {
 
 test("Service-Worker cached alle eigenen Skripte", () => {
   const sw = readFileSync("sw.js", "utf8");
-  for (const f of ["app.js", "native.js", "vendor/qrcode.js"]) assert.ok(sw.includes(`./${f}`), f);
+  for (const f of ["app.js", "native.js", "points.js", "weight.js", "weight-ui.js", "glory.js", "glory.css", "vendor/qrcode.js"]) assert.ok(sw.includes(`./${f}`), f);
 });

@@ -31,3 +31,10 @@ Kein Build-Schritt, keine Abhängigkeiten: `index.html`, `app.js`, `sw.js` (Offl
 Lokal testen: den Ordner mit einem beliebigen statischen Webserver ausliefern, z. B. `npx serve .`.
 
 Nach Änderungen an Dateien die Cache-Version in `sw.js` (`CACHE`) und `APP_VERSION` in `app.js` hochzählen.
+
+## Gewicht und Abnehmziel (ab 1.3)
+
+- `weight.js` rechnet (Trend, Lücken, Challenge, Korridor, Prognose, Wochen/Monate), getestet in `tests/weight.test.mjs`. `weight-ui.js` zeigt an.
+- Messungen liegen in der Turso-Tabelle `weights` (`id`, `at` = Ortszeit, `grams`, `updated_at`, `deleted`). Ältere App-Versionen ignorieren sie.
+- Das Profil liegt nur in der Einstellung `profile`, nie im Code. Das Repo ist öffentlich.
+- Die Challenge startet am ersten Burpee-Tag. Jede abgeschlossene Woche zählt anteilig zum geschafften Wochenziel, der Rest schiebt das Zieldatum nach hinten. `weekGoalLog` merkt sich frühere Wochenziele.
