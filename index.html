@@ -5,18 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fitness Tracker</title>
 <meta name="description" content="Burpees, Laufband und Gewicht erfassen und auswerten.">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#fffaf2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 /* Layout: mobile app shell. Sticky app bar with tabs, one column of cards below.
-   Look follows the Lauf-Dashboard: dark slate only, cyan accent, sky bars, violet second color, system font. */
+   Look follows the crayon bear (app icon, mascot): paper background, teal ink, red and violet crayon, system font. */
 :root{
-  --bg:#020617; --surface:#0c1426; --raised:#131d33; --fg:#f1f5f9; --muted:#94a3b8; --line:#1e293b; --gridline:#334155;
-  --accent:#22d3ee; --accent-soft:rgba(34,211,238,.14); --accent-ink:#020617; --bar:#38bdf8; --goal:#a78bfa; --run:#fb923c; --good:#22c55e; --danger:#f87171; --warn:#fbbf24;
+  --bg:#f7f0e6; --surface:#fffaf2; --raised:#efe4d3; --fg:#16383a; --muted:#5a6664; --line:#d9cab3; --gridline:#cbbba2;
+  --accent:#0f6f70; --accent-soft:rgba(15,111,112,.13); --accent-ink:#fffaf2; --bar:#0f6f70; --goal:#7d5ba6; --run:#d2402c; --good:#4d7024; --danger:#b52f1d; --warn:#8a5a00;
+  --wax:#d2402c; --gold:#e9a820; --shadow:rgba(84,60,30,.18);
+  /* leicht schiefe Ecken, wie von Hand gezogen */
+  --wob:22px 15px 20px 14px/15px 21px 14px 22px; --wob-s:13px 9px 12px 8px/9px 13px 8px 12px;
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  color-scheme:dark;
+  color-scheme:only light;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -25,16 +28,16 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--surface)}
 [hidden]{display:none!important}
 .wrap{max-width:720px;margin:0 auto;padding-block:16px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
-.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--surface);border-bottom:2px solid var(--accent)}
 .appbar-in{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:12px 4px}
 .hright{display:flex;align-items:center;gap:8px}
 h1{font-weight:600;font-size:1.45rem;line-height:1.1;margin:0;letter-spacing:-.01em}
-h1 span{color:var(--accent)}
+h1 span{color:var(--wax)}
 h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spacing:.2em;color:var(--muted)}
 .tabs{display:grid;grid-template-columns:1fr 1fr}
-.tabs button{font:inherit;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.2em;background:none;border:0;color:var(--muted);padding:14px 0 11px;border-bottom:2px solid transparent;cursor:pointer}
-.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs button{font:inherit;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.2em;background:none;border:0;color:var(--muted);padding:14px 0 10px;border-bottom:4px solid transparent;border-radius:0 0 6px 9px/0 0 4px 3px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--wax)}
 .subtabs{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
 .subtabs button{flex:1;font:inherit;font-weight:600;font-size:.9rem;border:0;background:transparent;color:var(--muted);border-radius:9px;padding:9px 6px;cursor:pointer}
 .subtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -46,7 +49,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .gear{position:relative}
 .gear .sdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 2px var(--raised)}
 .gear .sdot.ok{background:var(--good)} .gear .sdot.warn{background:var(--warn)} .gear .sdot.err{background:var(--danger)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:var(--wob);padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 
 /* date picker */
@@ -59,7 +62,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .datebtn .d1{white-space:nowrap;font-weight:600;font-size:1.05rem}
 .datebtn .d2{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .datebtn svg{width:18px;height:18px;color:var(--accent);flex:none}
-.cal{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:min(330px,calc(100vw - 32px));background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,.55);padding:14px}
+.cal{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:min(330px,calc(100vw - 32px));background:var(--surface);border:2px solid var(--accent);border-radius:16px;box-shadow:0 18px 40px var(--shadow);padding:14px}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .cal-head strong{font-size:1rem;font-weight:600}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
@@ -94,7 +97,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .goalhint.done{color:var(--good);font-weight:600}
 .actions{display:flex;gap:8px;align-items:center}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12px}
-.btn{height:46px;padding:0 22px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
+.btn{height:46px;padding:0 22px;border-radius:var(--wob-s);border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:var(--raised);color:var(--fg);border:1px solid var(--line);font-weight:600}
 .link{background:none;border:0;color:var(--muted);font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer;padding:6px}
@@ -105,7 +108,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.stat{background:var(--surface);border:2px solid var(--line);border-radius:var(--wob);padding:12px 14px;min-width:0}
 .stat small{display:block;font-size:.66rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.2em}
 .stat b{display:block;font-weight:600;font-size:1.5rem;line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
 .stat em{font-style:normal;font-size:.75rem;color:var(--muted)}
@@ -118,7 +121,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 .chart{position:relative;width:100%;min-width:0}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:.9rem;padding:0 20px}
-.tip{position:absolute;pointer-events:none;background:#0f172a;color:var(--fg);border:1px solid #334155;box-shadow:0 10px 24px rgba(0,0,0,.5);border-radius:10px;padding:8px 10px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-10px;z-index:5}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg);border:1.5px solid var(--accent);box-shadow:0 8px 20px var(--shadow);border-radius:10px;padding:8px 10px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-10px;z-index:5}
 .tip b{font-size:1.05rem;font-weight:600;display:block}
 .axis{fill:var(--muted);font-size:11px;font-family:var(--font);font-variant-numeric:tabular-nums}
 .grid{stroke:var(--gridline);stroke-width:1}
@@ -152,7 +155,7 @@ tr.pick:hover td{background:var(--raised)}
 .toggle{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:15px}
 .toggle input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .toggle span{flex:1}
-.toggle input[type=time]{background:var(--raised);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color-scheme:dark}
+.toggle input[type=time]{background:var(--raised);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color-scheme:light}
 .help{font-size:.85rem;color:var(--muted);margin:0}
 .help ol{margin:6px 0 0;padding-left:20px}
 .help code{background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:.8rem;color:var(--fg)}
@@ -169,7 +172,7 @@ tr.pick:hover td{background:var(--raised)}
 
 /* Gewicht */
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:8px}
-.wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:dark}
+.wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:light}
 .wrow #wKg{font-size:1.35rem;font-weight:600;text-align:center}
 .wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .wlist li{display:flex;align-items:center;gap:4px;background:var(--raised);border:1px solid var(--line);border-radius:10px}
@@ -180,13 +183,13 @@ tr.pick:hover td{background:var(--raised)}
 .gfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
 .gfields input,.gfields select{width:100%}
 .field select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;padding:0 10px;min-width:0}
-.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#8a7a63}
 .legend i.wtr{height:0;border-top:3px solid var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wpr{height:0;border-top:2px dotted var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wbd{background:var(--goal);opacity:.4}
 @media (max-width:540px){.subtabs button{font-size:.8rem;padding:9px 2px}}
 
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:#0f172a;color:var(--fg);border:1px solid var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.5);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:50;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--accent);color:var(--accent-ink);border:0;box-shadow:0 10px 26px var(--shadow);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:50;max-width:calc(100vw - 32px);pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -200,7 +203,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <h1>Fitness <span>Tracker</span></h1>
       <div class="hright">
         <div class="streak" id="streak" title="Trainingstage in Folge">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fb923c" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d2402c" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
           <span><b id="streakN">0</b> in Folge</span>
         </div>
         <button class="iconbtn gear" id="gearBtn" type="button" aria-label="Einstellungen und Sync">

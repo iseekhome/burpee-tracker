@@ -3,12 +3,16 @@
   "appName": "Fitness",
   "webDir": "www",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "backgroundColor": "#F7F0E6"
   },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_burpee",
-      "iconColor": "#22d3ee"
+      "iconColor": "#0f6f70"
+    },
+    "SystemBars": {
+      "style": "LIGHT"
     }
   }
 }

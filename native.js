@@ -79,10 +79,10 @@
       const now = new Date(), list = [];
       for (let i = 0; i < DAYS_AHEAD; i++) {
         const d = addDays(now, i), at = atTime(d, ncfg.eveningTime), w = ncfg.weigh && weighText(keyOf(d)), wAt = atTime(d, weighAt());
-        if (w && wAt > now) list.push({ id: ID_WEIGH + i, title: w.title, body: w.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee", schedule: { at: wAt, allowWhileIdle: true } });
+        if (w && wAt > now) list.push({ id: ID_WEIGH + i, title: w.title, body: w.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#0f6f70", schedule: { at: wAt, allowWhileIdle: true } });
         if (!ncfg.evening || at <= now) continue;
         const t = eveningText(d);
-        list.push({ id: ID_EVENING + i, title: t.title, body: t.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee",
+        list.push({ id: ID_EVENING + i, title: t.title, body: t.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#0f6f70",
           schedule: { at, allowWhileIdle: true } });
       }
       if (list.length) await LN.schedule({ notifications: list });
@@ -94,7 +94,7 @@
     const perm = await ensurePermission();
     if (perm !== "granted") return toast("Benachrichtigungen sind für die App ausgeschaltet.");
     const t = eveningText(new Date());
-    await LN.schedule({ notifications: [{ id: ID_TEST, title: t.title, body: t.body + " (Test)", channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee",
+    await LN.schedule({ notifications: [{ id: ID_TEST, title: t.title, body: t.body + " (Test)", channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#0f6f70",
       schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
     toast("Test kommt in 5 Sekunden");
   }
