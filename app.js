@@ -128,12 +128,12 @@ const SCHEMA = [
   { sql: "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)" },
   // v1.3: Gewicht. Eigene Tabelle, ältere App-Versionen sehen sie einfach nicht.
   { sql: "CREATE TABLE IF NOT EXISTS weights (id TEXT PRIMARY KEY, at TEXT NOT NULL, grams INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
-  // v1.4: Läufe, incline in Zehntel-Prozent
-  { sql: "CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, date TEXT NOT NULL, seconds INTEGER NOT NULL, meters INTEGER NOT NULL, incline INTEGER NOT NULL DEFAULT 0, kcal INTEGER NOT NULL DEFAULT 0, goal INTEGER, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
+  // v1.4: Läufe. Nicht "runs": so heißt schon die Tabelle im Lauf-Dashboard. incline in Zehntel-Prozent
+  { sql: "CREATE TABLE IF NOT EXISTS treadmill_runs (id TEXT PRIMARY KEY, date TEXT NOT NULL, seconds INTEGER NOT NULL, meters INTEGER NOT NULL, incline INTEGER NOT NULL DEFAULT 0, kcal INTEGER NOT NULL DEFAULT 0, goal INTEGER, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
 ];
-const UPSERT_RUN = "INSERT INTO runs (id, date, seconds, meters, incline, kcal, goal, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+const UPSERT_RUN = "INSERT INTO treadmill_runs (id, date, seconds, meters, incline, kcal, goal, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
   "ON CONFLICT(id) DO UPDATE SET date = excluded.date, seconds = excluded.seconds, meters = excluded.meters, incline = excluded.incline, kcal = excluded.kcal, goal = excluded.goal, updated_at = excluded.updated_at, deleted = excluded.deleted " +
-  "WHERE excluded.updated_at > runs.updated_at";
+  "WHERE excluded.updated_at > treadmill_runs.updated_at";
 const UPSERT_WEIGHT = "INSERT INTO weights (id, at, grams, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
   "ON CONFLICT(id) DO UPDATE SET at = excluded.at, grams = excluded.grams, updated_at = excluded.updated_at, deleted = excluded.deleted " +
   "WHERE excluded.updated_at > weights.updated_at";
@@ -198,7 +198,7 @@ async function sync() {
   stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted, goal FROM days" });
   stmts.push({ sql: "SELECT key, value, updated_at FROM settings" });
   stmts.push({ sql: "SELECT id, at, grams, updated_at, deleted FROM weights" });
-  stmts.push({ sql: "SELECT id, date, seconds, meters, incline, kcal, goal, updated_at, deleted FROM runs" });
+  stmts.push({ sql: "SELECT id, date, seconds, meters, incline, kcal, goal, updated_at, deleted FROM treadmill_runs" });
   try {
     const res = await turso(cfg, stmts);
     const remoteDays = res[nPush], remoteSettings = res[nPush + 1], remoteWeights = res[nPush + 2], remoteRuns = res[nPush + 3];
