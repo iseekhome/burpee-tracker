@@ -28,6 +28,10 @@ Unter ⚙️ → **Erinnerungen** lassen sich Uhrzeit, Ein/Aus und eine Test-Ben
 Die Erinnerungen plant das Handy selbst, für 14 Tage im Voraus. Sie brauchen weder Internet noch Claude.
 Die App plant sie bei jedem Öffnen und Speichern neu.
 
+Abends kommt genau eine Nachricht: Hast du an dem Tag schon trainiert, ist es ein Lob mit Rang, Punkten, Serie und
+einem Vorschlag, wie du den nächsten Rang bis Sonntag erreichst. Sonst ist es die Erinnerung mit dem Wochenstand.
+Training, das du am PC einträgst, kennt das Handy erst, wenn du die App dort öffnest.
+
 Kommt nichts an?
 
 - **Wecker & Erinnerungen** erlauben (die App zeigt dafür einen Knopf, wenn es fehlt).

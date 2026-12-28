@@ -326,6 +326,11 @@ async function saveIcon(btn) {
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-icon-save]"); if (b) saveIcon(b); });
 window.renderGlory = render;
 window.gloryState = () => { const s = last || sim(); return { s, ri: rankOf(s.pts), stage: stageOf(rankOf(s.pts)), mood: moodOf(s), zero: ZERO }; };
+// Für die Abend-Nachricht (native.js). Den Namen des nächsten Rangs nur, wenn er schon einmal erreicht war.
+window.gloryNext = () => {
+  const s = sim(), ri = rankOf(s.pts), n = RANKS[ri + 1], seen = Math.max(s.peak, 0);
+  return { pts: s.pts, streak: s.streak, rank: RANKS[ri][1], target: n ? n[0] : null, known: n && n[0] <= seen ? n[1] : "" };
+};
 window.burpiSvg = burpi;
 function loadSeen() {
   const v = getSetting("seen", null);

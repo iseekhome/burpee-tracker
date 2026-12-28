@@ -53,7 +53,26 @@
     return r;
   }
 
-  const api = { simPoints, penFor };
+  /* Wie viel Training am Tag bringt die Punkte auf target? Spielt die Regeln oben ab morgen weiter.
+       bis Sonntag machbar:  { n, from, to, sunday: true }
+       sonst mit Tagesziel:  { n, from, to, sunday: false }   to = Tag, an dem es so weit ist
+       nicht absehbar:       null
+     Gerechnet wird wie beim Laufen, also ohne Burpee-Rekord-Bonus. So reicht der Vorschlag mit beidem. */
+  function planTarget(days, curGoal, today, target) {
+    const reach = (n, count) => {
+      const all = { ...days };
+      for (let i = 1; i <= count; i++) all[keyOf(addDays(fromKey(today), i))] = { total: n, b: 0, m: 1, run: n, g: curGoal };
+      const hit = simPoints(all, curGoal, keyOf(addDays(fromKey(today), count))).series.find((x) => x.k > today && x.v >= target);
+      return hit ? hit.k : null;
+    };
+    const from = keyOf(addDays(fromKey(today), 1)), base = Math.max(10, curGoal || 0), cap = Math.max(40, Math.round(base * 1.5));
+    const left = (7 - fromKey(today).getDay()) % 7 || 7;   // Tage bis Sonntag; am Sonntag zählt die neue Woche
+    for (let n = base; n <= cap; n = n < cap ? Math.min(cap, n + 5) : n + 1) { const to = reach(n, left); if (to) return { n, from, to, sunday: true }; }
+    const to = reach(base, 90);
+    return to ? { n: base, from, to, sunday: false } : null;
+  }
+
+  const api = { simPoints, penFor, planTarget };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== "undefined" ? window : globalThis);
