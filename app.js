@@ -29,7 +29,7 @@ const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && wi
    set:   { key: { v, u } }                 further synced settings (weekGoal, seen)
    setPending: { key: true }
    weights: { id: { at:"YYYY-MM-DDTHH:MM" (Ortszeit), g:Gramm, u } }   wTomb / wPending wie tomb / pending
-   runs: { id: { d:"YYYY-MM-DD", s:Sekunden, m:Meter, inc:Zehntel-%, kcal, g:Tagesziel, u } }   rTomb / rPending ebenso
+   runs: { id: { d:"YYYY-MM-DD", s:Sekunden, m:Meter, inc:Zehntel-%, g:Tagesziel, u } }   rTomb / rPending ebenso
    ===================================================================== */
 const STORE_KEY = "burpee.store.v1";
 const CFG_KEY = "burpee.sync.v1";
@@ -129,10 +129,10 @@ const SCHEMA = [
   // v1.3: Gewicht. Eigene Tabelle, ältere App-Versionen sehen sie einfach nicht.
   { sql: "CREATE TABLE IF NOT EXISTS weights (id TEXT PRIMARY KEY, at TEXT NOT NULL, grams INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
   // v1.4: Läufe. Nicht "runs": so heißt schon die Tabelle im Lauf-Dashboard. incline in Zehntel-Prozent
-  { sql: "CREATE TABLE IF NOT EXISTS treadmill_runs (id TEXT PRIMARY KEY, date TEXT NOT NULL, seconds INTEGER NOT NULL, meters INTEGER NOT NULL, incline INTEGER NOT NULL DEFAULT 0, kcal INTEGER NOT NULL DEFAULT 0, goal INTEGER, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
+  { sql: "CREATE TABLE IF NOT EXISTS treadmill_runs (id TEXT PRIMARY KEY, date TEXT NOT NULL, seconds INTEGER NOT NULL, meters INTEGER NOT NULL, incline INTEGER NOT NULL DEFAULT 0, goal INTEGER, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
 ];
-const UPSERT_RUN = "INSERT INTO treadmill_runs (id, date, seconds, meters, incline, kcal, goal, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-  "ON CONFLICT(id) DO UPDATE SET date = excluded.date, seconds = excluded.seconds, meters = excluded.meters, incline = excluded.incline, kcal = excluded.kcal, goal = excluded.goal, updated_at = excluded.updated_at, deleted = excluded.deleted " +
+const UPSERT_RUN = "INSERT INTO treadmill_runs (id, date, seconds, meters, incline, goal, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+  "ON CONFLICT(id) DO UPDATE SET date = excluded.date, seconds = excluded.seconds, meters = excluded.meters, incline = excluded.incline, goal = excluded.goal, updated_at = excluded.updated_at, deleted = excluded.deleted " +
   "WHERE excluded.updated_at > treadmill_runs.updated_at";
 const UPSERT_WEIGHT = "INSERT INTO weights (id, at, grams, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
   "ON CONFLICT(id) DO UPDATE SET at = excluded.at, grams = excluded.grams, updated_at = excluded.updated_at, deleted = excluded.deleted " +
@@ -190,15 +190,15 @@ async function sync() {
   const rSent = {};
   for (const id of Object.keys(store.rPending)) {
     const r = store.runs[id], t = store.rTomb[id];
-    if (r) { stmts.push({ sql: UPSERT_RUN, args: [id, r.d, r.s, r.m, r.inc, r.kcal, r.g ?? null, r.u, 0] }); rSent[id] = r.u; }
-    else if (t) { stmts.push({ sql: UPSERT_RUN, args: [id, "", 0, 0, 0, 0, null, t, 1] }); rSent[id] = t; }
+    if (r) { stmts.push({ sql: UPSERT_RUN, args: [id, r.d, r.s, r.m, r.inc, r.g ?? null, r.u, 0] }); rSent[id] = r.u; }
+    else if (t) { stmts.push({ sql: UPSERT_RUN, args: [id, "", 0, 0, 0, null, t, 1] }); rSent[id] = t; }
     else delete store.rPending[id];
   }
   const nPush = stmts.length;
   stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted, goal FROM days" });
   stmts.push({ sql: "SELECT key, value, updated_at FROM settings" });
   stmts.push({ sql: "SELECT id, at, grams, updated_at, deleted FROM weights" });
-  stmts.push({ sql: "SELECT id, date, seconds, meters, incline, kcal, goal, updated_at, deleted FROM treadmill_runs" });
+  stmts.push({ sql: "SELECT id, date, seconds, meters, incline, goal, updated_at, deleted FROM treadmill_runs" });
   try {
     const res = await turso(cfg, stmts);
     const remoteDays = res[nPush], remoteSettings = res[nPush + 1], remoteWeights = res[nPush + 2], remoteRuns = res[nPush + 3];
@@ -211,7 +211,7 @@ async function sync() {
     for (const r of remoteRuns) {
       const localU = store.runs[r.id] ? store.runs[r.id].u : (store.rTomb[r.id] || "");
       if (store.rPending[r.id] || r.updated_at <= localU) continue;
-      const run = { d: r.date, s: Number(r.seconds), m: Number(r.meters), inc: Number(r.incline), kcal: Number(r.kcal), g: Number(r.goal) || 0, u: r.updated_at };
+      const run = { d: r.date, s: Number(r.seconds), m: Number(r.meters), inc: Number(r.incline), g: Number(r.goal) || 0, u: r.updated_at };
       if (Number(r.deleted)) { delete store.runs[r.id]; store.rTomb[r.id] = r.updated_at; }
       else if (Runs.valid(run)) { store.runs[r.id] = run; delete store.rTomb[r.id]; }
       else continue;
@@ -338,7 +338,7 @@ function disconnect() {
    ===================================================================== */
 async function exportData() {
   const data = { app: "burpee-tracker", version: 3, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set, weights: store.weights, wTomb: store.wTomb, runs: store.runs, rTomb: store.rTomb };
-  const text = JSON.stringify(data, null, 2), name = `burpees-${todayKey()}.json`;
+  const text = JSON.stringify(data, null, 2), name = `fitness-${todayKey()}.json`;
   if (IS_NATIVE) { // der Download-Weg unten geht in der Android-App nicht, dort öffnet sich der Speichern-Dialog
     try { const r = await window.Capacitor.Plugins.SaveFile.save({ name, text }); if (r.saved) toast("Backup gespeichert"); }
     catch (e) { toast("Backup konnte nicht gespeichert werden."); }
@@ -372,12 +372,12 @@ async function importData(file) {
     for (const [id, r] of Object.entries(data.runs || {})) {
       const localU = store.runs[id] ? store.runs[id].u : (store.rTomb[id] || "");
       if (!Runs.valid(r) || !(r.u > localU)) continue;
-      store.runs[id] = { d: r.d, s: Math.round(r.s), m: Math.round(r.m), inc: Math.round(r.inc), kcal: Math.round(r.kcal), g: Number(r.g) || 0, u: r.u }; delete store.rTomb[id]; store.rPending[id] = true; nr++;
+      store.runs[id] = { d: r.d, s: Math.round(r.s), m: Math.round(r.m), inc: Math.round(r.inc), g: Number(r.g) || 0, u: r.u }; delete store.rTomb[id]; store.rPending[id] = true; nr++;
     }
     persist(); loadForm(); renderAll(); scheduleSync(100);
     const parts = [n && `${n} Tag${n === 1 ? "" : "e"}`, nw && `${nw} Messung${nw === 1 ? "" : "en"}`, nr && `${nr} ${nr === 1 ? "Lauf" : "Läufe"}`].filter(Boolean);
     toast(parts.length ? parts.join(", ") + " importiert" : "Nichts Neues in der Datei");
-  } catch (e) { toast("Die Datei ist kein Burpee-Backup."); }
+  } catch (e) { toast("Die Datei ist kein Backup dieser App."); }
 }
 
 /* =====================================================================
@@ -513,11 +513,11 @@ function renderStats() {
   $("streakN").textContent = st.n;
   $("streak").title = st.n && st.todayOpen ? "Heute noch nichts eingetragen. Die Serie läuft weiter, wenn du heute trainierst." : "Trainingstage in Folge";
   const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7));
-  let week = 0; for (let i = 0; i < 7; i++) { const d = days()[keyOf(addDays(monday, i))]; if (d) week += d.total; }
-  $("sWeek").textContent = nf.format(week);
+  let week = 0, ran = 0; const tr = train(); for (let i = 0; i < 7; i++) { const d = tr[keyOf(addDays(monday, i))]; if (d) { week += d.total; ran += d.run; } }
+  $("sWeek").textContent = nf.format(week); $("sWeekSub").textContent = ran ? `davon Laufen ${nf.format(ran)}` : "Mo–So";
   const entries = Object.entries(days());
   const all = entries.reduce((a, [, d]) => a + d.total, 0);
-  $("sAll").textContent = nf.format(all); $("sAllSub").textContent = `Burpees an ${entries.length} Tag${entries.length === 1 ? "" : "en"}`;
+  $("sAll").textContent = nf.format(all); $("sAllSub").textContent = `an ${entries.length} Tag${entries.length === 1 ? "" : "en"}`;
   if (entries.length) {
     const [bk, bd] = entries.reduce((a, b) => (b[1].total > a[1].total ? b : a));
     $("sBest").textContent = nf.format(bd.total); $("sBestSub").textContent = fmtLong(fromKey(bk)).replace(/^\w+, /, "");
@@ -703,7 +703,7 @@ document.addEventListener("visibilitychange", () => {
   lastToday = todayKey(); renderAll(); scheduleSync(100);
 });
 let lastToday = todayKey();
-$("version").textContent = `Burpee Tracker ${APP_VERSION}`;
+$("version").textContent = `Fitness Tracker ${APP_VERSION}`;
 
 const pairing = readPairHash();
 fromHash(); loadForm(); renderAll();

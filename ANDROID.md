@@ -1,4 +1,4 @@
-# Burpees als Android-App
+# Fitness Tracker als Android-App
 
 Die App gibt es zweimal, mit demselben Code:
 
@@ -10,7 +10,7 @@ Beide speichern ihre Einträge auf dem Gerät und gleichen sie über Turso ab.
 ## App aufs Handy holen
 
 1. Auf dem Handy https://github.com/iseekhome/burpee-tracker/releases öffnen.
-2. Beim neuesten Release die Datei `burpees-….apk` antippen und herunterladen.
+2. Beim neuesten Release die Datei `fitness-….apk` antippen und herunterladen.
 3. Die Datei öffnen. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: **Zulassen**.
 4. **Installieren** tippen. Meldet sich Play Protect („Unbekannte App“), wähle **Trotzdem installieren**.
    Die App kommt nicht aus dem Play Store, deshalb fragt Android nach.
@@ -20,7 +20,7 @@ Beide speichern ihre Einträge auf dem Gerät und gleichen sie über Turso ab.
 
 1. Am PC die Web-App öffnen, ⚙️ antippen, dann **Anderes Gerät verbinden**. Ein QR-Code erscheint.
 2. Den QR-Code mit der Handy-Kamera scannen. Die Webseite öffnet sich im Browser.
-3. Dort auf **In der Burpees-App öffnen** tippen. Die App verbindet sich und holt alle Einträge.
+3. Dort auf **In der Android-App öffnen** tippen. Die App verbindet sich und holt alle Einträge.
 
 ## Erinnerungen
 
@@ -31,7 +31,7 @@ Die App plant sie bei jedem Öffnen und Speichern neu.
 Kommt nichts an?
 
 - **Wecker & Erinnerungen** erlauben (die App zeigt dafür einen Knopf, wenn es fehlt).
-- Einstellungen → Apps → Burpees → Akku → **Nicht eingeschränkt**.
+- Einstellungen → Apps → Fitness → Akku → **Nicht eingeschränkt**.
 
 ## Updates
 

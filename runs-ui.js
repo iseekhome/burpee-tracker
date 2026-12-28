@@ -7,7 +7,8 @@
   const R = window.Runs;
   const de = (v, n) => v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const FIELDS = ["min", "sec", "km", "inc", "kcal"], input = (f) => $("r" + f[0].toUpperCase() + f.slice(1));
+  const FIELDS = ["min", "sec", "km", "inc"], input = (f) => $("r" + f[0].toUpperCase() + f.slice(1));
+  const dur = (s) => `${R.hms(s)} ${s < 3600 ? "min" : "h"}`;
   const dayName = (k) => (k === todayKey() ? "Heute" : k === keyOf(addDays(new Date(), -1)) ? "Gestern" : `${WD[fromKey(k).getDay()]} ${fmtShort(fromKey(k))}`);
 
   /* ---------- Eingabe ---------- */
@@ -35,7 +36,7 @@
     if (selKey !== r.d) return; // ungespeicherte Burpees: selectDay hat gewarnt
     editId = r.id; warn("");
     input("min").value = Math.floor(r.s / 60); input("sec").value = r.s % 60 || ""; input("km").value = String(r.m / 1000).replace(".", ",");
-    input("inc").value = r.inc ? String(r.inc / 10).replace(".", ",") : ""; input("kcal").value = r.kcal || "";
+    input("inc").value = r.inc ? String(r.inc / 10).replace(".", ",") : "";
     $("rSave").textContent = "Lauf ändern"; $("rCancel").hidden = false; preview(); renderList();
     if ($("panel-erfassen").hidden) showTab("erfassen");
     $("runCard").scrollIntoView({ block: "center" });
@@ -46,7 +47,7 @@
     list.forEach((r) => {
       const li = el("li", r.id === editId ? "on" : ""), b = el("button", "wpick"); b.type = "button";
       b.setAttribute("aria-label", `Lauf über ${de(r.m / 1000, 2)} km bearbeiten`);
-      b.append(el("b", "", `${de(r.m / 1000, 2)} km`), el("span", "", `${R.hms(r.s)} min`), el("small", "", `${de(R.speed(r), 1)} km/h${r.inc ? ` · ${de(r.inc / 10, 1)} %` : ""}`));
+      b.append(el("b", "", `${de(r.m / 1000, 2)} km`), el("span", "", `${dur(r.s)}`), el("small", "", `${de(R.speed(r), 1)} km/h${r.inc ? ` · ${de(r.inc / 10, 1)} %` : ""}`));
       b.onclick = () => edit(r);
       const x = el("button", "link", delArmedR === r.id ? "Wirklich?" : "Löschen"); x.type = "button";
       x.onclick = () => {
@@ -82,7 +83,7 @@
 
     let data;
     const bar = (m, rest) => ({ v: m / 1000, run: m / 1000, main: `${de(m / 1000, 2)} km`, ...rest });
-    if (view === "lauf") data = list.slice(-20).map((r) => bar(r.m, { r, label: fmtShort(fromKey(r.d)), title: fmtLong(fromKey(r.d)), sub: `${R.hms(r.s)} min · ${de(R.speed(r), 1)} km/h` }));
+    if (view === "lauf") data = list.slice(-20).map((r) => bar(r.m, { r, label: fmtShort(fromKey(r.d)), title: fmtLong(fromKey(r.d)), sub: `${dur(r.s)} · ${de(R.speed(r), 1)} km/h` }));
     else {
       data = [];
       for (let k = mondayOf(tk), i = 0; i < 12 && k >= mondayOf(list[0].d); i++, k = keyOf(addDays(fromKey(k), -7))) {
@@ -95,10 +96,10 @@
 
     const t = $("rTable"); t.textContent = "";
     const row = (cells, tag = "td") => { const tr = el("tr"); cells.forEach((c) => tr.append(el(tag, "", c))); t.append(tr); return tr; };
-    row(["Datum", "Dauer", "km", "km/h", "Steig. %", "kcal"], "th");
+    row(["Datum", "Dauer", "km", "km/h", "Steig. %"], "th");
     [...list].reverse().forEach((r) => {
       const d = fromKey(r.d), tr = row([`${fmtShort(d)}${d.getFullYear() !== new Date().getFullYear() ? String(d.getFullYear()).slice(2) : ""}`,
-        R.hms(r.s), de(r.m / 1000, 2), de(R.speed(r), 1), r.inc ? de(r.inc / 10, 1) : "–", r.kcal ? nf.format(r.kcal) : "–"]);
+        R.hms(r.s), de(r.m / 1000, 2), de(R.speed(r), 1), r.inc ? de(r.inc / 10, 1) : "–"]);
       tr.className = "pick"; tr.title = "Bearbeiten"; tr.onclick = () => edit(r);
     });
   }

@@ -19,9 +19,12 @@
   const ID_EVENING = 1000, ID_WEIGH = 1100, ID_PLANNED_END = 1200, ID_TEST = 9000;
   const CHANNEL = "reminders";
 
-  let ncfg = Object.assign({ evening: true, eveningTime: "19:00", weigh: true, asked: false }, readJson(NKEY));
+  let ncfg = Object.assign({ evening: true, eveningTime: "21:30", weigh: true, asked: false }, readJson(NKEY));
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function saveN() { try { localStorage.setItem(NKEY, JSON.stringify(ncfg)); } catch (e) {} }
+
+  // 1.4: neue Standardzeit 21:30. Nur wer noch die alte Standardzeit hat, wird einmalig umgestellt.
+  if (!ncfg.v14) { if (ncfg.eveningTime === "19:00") ncfg.eveningTime = "21:30"; ncfg.v14 = true; saveN(); }
 
   const atTime = (d, hhmm) => { const [h, m] = hhmm.split(":").map(Number); const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
   const mondayOf = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return addDays(x, -((x.getDay() + 6) % 7)); };

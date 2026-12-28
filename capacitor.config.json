@@ -1,6 +1,6 @@
 {
   "appId": "io.github.iseekhome.burpees",
-  "appName": "Burpees",
+  "appName": "Fitness",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

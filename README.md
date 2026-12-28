@@ -1,4 +1,4 @@
-# Burpee Tracker
+# Fitness Tracker
 
 Kleine Web-App (PWA), um Burpees (bis zu fünf Sätze pro Tag), Läufe auf dem Laufband und das Gewicht zu erfassen und auszuwerten.
 
@@ -41,7 +41,7 @@ Nach Änderungen an Dateien die Cache-Version in `sw.js` (`CACHE`) und `APP_VERS
 
 ## Laufen (ab 1.4)
 
-- Läufe werden von Hand eingetragen: Dauer, Entfernung, Steigung, optional Kalorien. Technogym bietet Privatpersonen keine offene Schnittstelle. Tempo, km/h und Höhenmeter rechnet die App aus.
+- Läufe werden von Hand eingetragen: Dauer, Entfernung und Steigung. Kalorien bewusst nicht, die Geräte schätzen sie nur. Technogym bietet Privatpersonen keine offene Schnittstelle. Tempo, km/h und Höhenmeter rechnet die App aus.
 - `runs.js` rechnet (getestet in `tests/runs.test.mjs`), `runs-ui.js` zeigt an. Gespeichert wird in der Turso-Tabelle `treadmill_runs`. Ältere App-Versionen ignorieren sie.
 - Für Tages- und Wochenziel, Serie, Punkte und Challenge zählt eine Laufminute wie ein Burpee. Der Faktor steht in der Einstellung `runRate` (Erfassen → Ziele).
 - Burpee-Rekorde und Burpee-Trophäen zählen weiterhin nur echte Burpees.

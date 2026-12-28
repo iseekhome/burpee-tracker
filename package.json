@@ -2,7 +2,7 @@
   "name": "burpee-tracker",
   "version": "1.1.0",
   "private": true,
-  "description": "Burpee Tracker – Web-App (GitHub Pages) und Android-App (Capacitor)",
+  "description": "Fitness Tracker (Burpees, Laufband, Gewicht) – Web-App (GitHub Pages) und Android-App (Capacitor)",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
     "sync": "npm run build:web && npx cap sync android",
