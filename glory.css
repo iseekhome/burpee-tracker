@@ -91,3 +91,7 @@
 .iconsave:disabled{opacity:.5}
 .gm .iconsave{width:100%;margin:0 0 10px}
 .iconsave,.gm .iconsave{display:none!important}
+
+.gstats .stat{padding:12px 10px}
+.gstats .stat small{letter-spacing:.04em}
+@media (max-width:440px){.gstats .hg{padding:10px 8px}.gstats .hg small{max-width:90px}}

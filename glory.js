@@ -79,7 +79,7 @@ function unlocked(s) {
 
 /* ---------- Grafiken ---------- */
 const ICON = {
-  shoe: "M2 7l3 1c1 1.500 3 1.500 4 0l1-2 5 6c1 1 3 1.300 5 1.800 1.500.4 2 1.200 2 2.200v1H2zM2 18.500h20V20H2z",
+  shoe: "M2 7l3 1c1 1.5 3 1.5 4 0l1-2 5 6c1 1 3 1.3 5 1.8 1.5.4 2 1.2 2 2.2v1H2zM2 18.5h20V20H2z",
   mountain: "M2 20L9 7l4 7 3-4 6 10z", bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
   dumbbell: "M1 10h2V7h3v10H3v-3H1zM23 10h-2V7h-3v10h3v-3h2zM6 11h12v2H6z",
   flame: "M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z",
@@ -102,61 +102,65 @@ function medal(a, on, size) {
   return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs>${burst}<circle cx="50" cy="50" r="40" fill="url(#${id})"/><circle cx="50" cy="50" r="32" fill="none" stroke="#0b1220" stroke-opacity=".25" stroke-width="3"/>${crack}<g transform="translate(26 26) scale(2)"><path d="${ICON[a[6]] || ICON.star}" fill="#0b1220" fill-opacity=".8" fill-rule="evenodd"/></g></svg>`;
 }
 
-// Burpi: das Maskottchen. st <0 = Couch-Elend (Tiefe), 0..4 = immer heroischer. mood: ok | tired | lazy
+// Burpi, der Bär. Kopf nach der Wachsmalzeichnung, aus der auch das App-Icon stammt (KOPF rechnet in deren Koordinaten).
+// st <0 = Couch-Elend (Tiefe), 0..4 = immer heroischer. mood: ok | tired | lazy
+const WAX = { paper: "#f7f0e6", teal: "#0f6f70", red: "#d2402c", lila: "#7d5ba6", gelb: "#e9a820", blau: "#4a9cc7", gruen: "#6b8e3a" };
+function bearHead(mood, st) {
+  const { paper, teal, red, gelb } = WAX, ok = mood === "ok";
+  const eye = (x, y) => mood === "lazy" ? `<path d="M${x - 44} ${y}Q${x} ${y + 44} ${x + 44} ${y}"/>`
+    : `<ellipse cx="${x}" cy="${y}" rx="44" ry="69" stroke-width="16"/><ellipse cx="${x + 10}" cy="${y + (ok ? -4 : 22)}" rx="13" ry="${ok ? 34 : 20}" stroke-width="12" fill="${teal}"/>` + (ok ? "" : `<path d="M${x - 48} ${y - 6}H${x + 48}M${x - 36} ${y - 32}H${x + 36}" stroke-width="24"/>`);
+  const jaw = `<path d="M200 1085Q270 1285 432 1290Q600 1280 665 1125"/>`;
+  const mouth = ok ? `<path d="M188 1085Q300 1188 430 1194Q560 1190 655 1118Q600 1236 440 1290Q330 1302 262 1240Q205 1180 188 1085z" stroke="${red}" stroke-width="28"/><path d="M262 1140L236 1172M300 1162L268 1206M346 1182L304 1232M396 1196L350 1262M448 1198L396 1270M500 1194L452 1262M548 1180L512 1232" stroke-width="20"/>`
+    : jaw + (mood === "tired" ? `<path d="M350 1222Q395 1196 440 1222T530 1218" stroke="${red}" stroke-width="26"/>` : `<path d="M352 1244Q440 1176 528 1240" stroke="${red}" stroke-width="26"/>`);
+  let o = `<path fill="${paper}" d="M137 935Q120 800 230 745Q270 745 306 776Q340 748 440 748Q570 750 640 800Q690 748 750 790Q795 830 757 965Q735 1060 660 1125Q600 1290 432 1296Q240 1290 190 1085Q160 1040 137 935z"/><g filter="url(#WAXk)" fill="none" stroke="${teal}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">`;
+  o += `<path d="M310 775Q330 748 440 748Q570 750 640 812M147 955Q165 1040 200 1085M745 965Q735 1060 665 1125M240 800Q190 830 212 905M695 855Q738 885 725 935"/>`;
+  o += `<path d="M137 935Q120 800 230 745Q270 745 298 788M632 800Q690 748 750 790Q795 830 765 960" stroke="${red}"/>`;
+  o += eye(370, 932) + eye(570, 942) + `<path d="M335 1165Q335 1022 440 1018Q545 1025 542 1165M437 1120V1185"/><ellipse cx="437" cy="1085" rx="52" ry="30" fill="${teal}"/>` + mouth;
+  if (st >= 1) o += `<path d="M205 838Q440 762 688 838" stroke="${red}" stroke-width="40"/><path d="M700 836L800 790M704 846L806 862" stroke="${red}" stroke-width="28"/>`;
+  if (st >= 4) o += `<path d="M322 752L300 610L380 682L440 586L502 682L584 612L560 752z" stroke="${gelb}" stroke-width="28" fill="${gelb}" fill-opacity=".55"/>`;
+  return o + "</g>";
+}
+// Wachsmalstrich: leicht verzittert und mit Papierlöchern. k = Maßstab der Gruppe, damit die Körnung überall gleich grob ist
+const crayon = (id, k) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="${.035 * k}" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="${3.5 / k}" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency="${.42 * k}" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -6 0 0 0 4.4" result="h"/><feComposite in="d" in2="h" operator="in"/></filter>`;
 function burpi(st, mood, size, cls) {
-  let o = `<svg class="burpi ${cls || ""}" viewBox="0 0 200 200" width="${size}" height="${size}" role="img" aria-label="Dein Burpee-Maskottchen">`;
-  const web = `<g stroke="#cbd5e1" stroke-opacity=".55" stroke-width="1.2" fill="none"><path d="M0 0L60 40M0 0L35 60M0 0L62 12M0 0L12 62"/><path d="M14 9Q18 16 9 14M28 19Q34 30 19 28M42 28Q50 44 28 42"/></g>`;
+  const f = "wax" + (++uid), { paper, teal, red, lila, gelb, blau, gruen } = WAX;
+  const wax = (inner, w = 4) => `<g filter="url(#WAX)" fill="none" stroke="${teal}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+  const head = (m, s, x, y, k, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k}) translate(-452 -1020)">${bearHead(m, s)}</g>`;
+  const web = wax(`<path d="M4 4L58 42M4 4L36 60M4 4L62 14M4 4L14 62M18 12Q20 20 12 20M32 21Q34 32 20 30M45 30Q48 45 28 44" stroke="${lila}" stroke-opacity=".7"/>`, 1.6);
+  const zzz = (x, y) => `<g class="zzz">${wax(`<path d="M${x} ${y}h11l-11 13h11M${x + 16} ${y - 13}h8l-8 9h8M${x + 28} ${y - 23}h5l-5 6h5" stroke="${lila}"/>`, 2.8)}</g>`;
+  let o = `<svg class="burpi ${cls || ""}" viewBox="0 0 200 200" width="${size}" height="${size}" role="img" aria-label="Dein Bären-Maskottchen"><defs>${crayon(f, 1)}${crayon(f + "k", .156)}</defs>`;
+  o += `<rect x="0" y="0" width="200" height="200" rx="24" fill="${paper}"/>`;
   if (st < 0) {
     const depth = -st, rnd = (i) => (Math.sin(i * 99.7) + 1) / 2;
-    o += `<rect x="0" y="0" width="200" height="200" rx="24" fill="#0b1324"/><path d="M0 170h200v30H0z" fill="#1a1f2e"/>`;
-    o += `<path d="M150 20l40 0 0 60-40 0z" fill="#38bdf8" opacity=".12"/><rect x="146" y="16" width="48" height="68" rx="6" fill="none" stroke="#475569" stroke-width="4"/><path d="M155 30h30M155 42h22M155 54h28" stroke="#38bdf8" stroke-opacity=".4" stroke-width="3"/>`;
-    o += `<rect x="18" y="88" width="164" height="62" rx="16" fill="#6b4226"/><rect x="10" y="120" width="30" height="50" rx="10" fill="#7c4f2f"/><rect x="160" y="120" width="30" height="50" rx="10" fill="#7c4f2f"/><rect x="30" y="134" width="140" height="34" rx="10" fill="#8b5a3c"/>`;
-    o += `<ellipse cx="100" cy="132" rx="${54 + depth * 2}" ry="${36 - depth}" fill="#a3ad83" stroke="#556b2f" stroke-width="3"/><ellipse cx="100" cy="146" rx="30" ry="14" fill="#bcc59d"/>`;
-    o += `<path d="M76 120h14M110 120h14" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/><path d="M72 114q9 -4 18 2M110 116q9 -6 18 -2" stroke="#1f2937" stroke-width="2" fill="none"/>`;
-    o += `<path d="M90 136q10 -6 20 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M106 134q2 12 -2 16q-4 -6 2 -16" fill="#7dd3fc"/>`;
-    o += `<g transform="rotate(-14 152 140)"><path d="M138 120l30 2 -2 40 -28 -2z" fill="#facc15" stroke="#a16207" stroke-width="2"/><text x="152" y="146" text-anchor="middle" font-size="9" font-weight="800" fill="#a16207">CHIPS</text></g>`;
-    o += `<circle cx="146" cy="162" r="3" fill="#facc15"/><circle cx="60" cy="166" r="2.5" fill="#facc15"/><circle cx="124" cy="167" r="2" fill="#facc15"/>`;
-    for (let i = 0; i < depth * 5; i++) o += `<circle cx="${30 + rnd(i) * 140}" cy="${96 + rnd(i + 7) * 66}" r="${2 + rnd(i + 3) * 4}" fill="#4d7c0f" opacity=".75"/>`;
-    for (let i = 0; i < Math.min(5, depth + 1); i++) { const x = 40 + rnd(i + 20) * 110, y = 40 + rnd(i + 30) * 40; o += `<g class="fly" style="animation-delay:${i * .37}s"><ellipse cx="${x - 3}" cy="${y - 3}" rx="3.5" ry="2" fill="#e2e8f0" opacity=".7"/><ellipse cx="${x + 3}" cy="${y - 3}" rx="3.5" ry="2" fill="#e2e8f0" opacity=".7"/><circle cx="${x}" cy="${y}" r="2.6" fill="#0f172a" stroke="#94a3b8"/></g>`; }
-    o += web + `<text x="118" y="96" font-size="18" font-weight="800" fill="#94a3b8" class="zzz">Z<tspan font-size="13" dy="-8">z</tspan><tspan font-size="10" dy="-6">z</tspan></text></svg>`;
-    return o;
+    // Fenster, Sofa, Bär unter der Decke, Chips
+    o += wax(`<path d="M148 16h38v46h-38zM167 16v46M148 39h38" stroke="${blau}"/><path d="M6 184H194" stroke="${lila}" stroke-opacity=".6"/>`, 3);
+    o += wax(`<path d="M28 126V88Q30 76 44 76H156Q170 76 172 88V126M14 180V126Q14 114 26 114Q38 114 38 126V146H162V126Q162 114 174 114Q186 114 186 126V180zM38 146V180M162 146V180" stroke="${lila}"/><path d="M48 84L40 104M62 84L46 122M140 84L128 112M156 84L136 128M44 152L40 174M160 152L152 176" stroke="${lila}" stroke-opacity=".45"/>`, 5);
+    o += head("lazy", 0, 96, 98, .125, -7);
+    o += `<path d="M46 142Q70 120 100 134T156 138L160 172H42z" fill="${paper}"/>` + wax(`<path d="M46 142Q70 122 100 135T156 138L160 172Q100 178 42 172z" stroke="${red}"/><path d="M62 138L56 172M82 134L78 174M104 138L102 175M126 140L126 174M146 140L148 172M44 158Q100 150 158 156" stroke="${red}" stroke-opacity=".5"/>`, 4);
+    o += `<g transform="rotate(12 172 164)"><path d="M158 146h27l-2 38h-24z" fill="${paper}"/>${wax(`<path d="M158 146h27l-2 38h-24zM160 152h24" stroke="${gelb}"/><path d="M165 160L178 176M178 160L165 176" stroke="${red}"/>`, 3.5)}</g>`;
+    o += wax(`<path d="M146 188l4 1M134 190l3-2M122 189l4 1M62 190l3-2" stroke="${gelb}"/>`, 5);
+    let mold = ""; for (let i = 0; i < depth * 5; i++) { const x = 20 + rnd(i) * 160, y = 78 + rnd(i + 7) * 100; mold += `<path d="M${x} ${y}q3-4 5 0t-3 4"/>`; }
+    o += wax(`<g stroke="${gruen}">${mold}</g>`, 4);
+    for (let i = 0; i < Math.min(5, depth + 1); i++) { const x = 44 + rnd(i + 20) * 90, y = 26 + rnd(i + 30) * 34; o += `<g class="fly" style="animation-delay:${i * .37}s" fill="none" stroke="#3b3a4a" stroke-width="1.8" stroke-linecap="round"><ellipse cx="${x - 3}" cy="${y - 3}" rx="3.5" ry="2"/><ellipse cx="${x + 3}" cy="${y - 3}" rx="3.5" ry="2"/><circle cx="${x}" cy="${y}" r="2" fill="#3b3a4a"/></g>`; }
+    return (o + web + zzz(128, 66) + "</svg>").replaceAll("#WAX", "#" + f);
   }
-  const body = mood === "ok" ? "#fdba74" : mood === "tired" ? "#e5b48c" : "#c9b8a6", line = "#9a3412";
-  o += `<rect x="0" y="0" width="200" height="200" rx="24" fill="${st >= 4 ? "#1e1b4b" : "#0b1730"}"/>`;
-  if (st >= 4) o += `<g class="aura">${Array.from({ length: 12 }, (_, i) => `<path d="M100 112L${100 + 110 * Math.cos(i * Math.PI / 6)} ${112 + 110 * Math.sin(i * Math.PI / 6)}L${100 + 110 * Math.cos(i * Math.PI / 6 + .18)} ${112 + 110 * Math.sin(i * Math.PI / 6 + .18)}z" fill="#fbbf24" opacity=".18"/>`).join("")}</g><circle cx="100" cy="112" r="70" fill="#fbbf24" opacity=".12"/>`;
-  o += `<ellipse cx="100" cy="186" rx="52" ry="7" fill="#000" opacity=".35"/>`;
-  o += `<g class="${mood === "ok" ? "hop" : ""}">`;
-  if (st >= 3) o += `<path d="M66 92Q52 150 40 182L160 182Q148 150 134 92z" fill="${st >= 4 ? "#7c3aed" : "#dc2626"}"/><path d="M66 92Q58 140 52 176" stroke="#000" stroke-opacity=".2" stroke-width="3" fill="none"/>`;
-  o += `<rect x="78" y="150" width="14" height="28" rx="7" fill="${body}" stroke="${line}" stroke-width="3"/><rect x="108" y="150" width="14" height="28" rx="7" fill="${body}" stroke="${line}" stroke-width="3"/>`;
-  o += `<path d="M66 184q4-12 26-8v8z" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/><path d="M134 184q-4-12-26-8v8z" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/><path d="M76 180h10M114 180h10" stroke="#22d3ee" stroke-width="3"/>`;
-  const aw = [5, 9, 11, 13, 15][st], up = mood === "ok";
-  const armL = up ? "M62 116Q40 104 38 66" : "M62 118Q46 140 48 162", armR = up ? "M138 116Q160 104 162 66" : "M138 118Q154 140 152 162";
-  o += `<path d="${armL}" stroke="${line}" stroke-width="${aw + 5}" fill="none" stroke-linecap="round"/><path d="${armL}" stroke="${body}" stroke-width="${aw}" fill="none" stroke-linecap="round"/>`;
-  o += `<path d="${armR}" stroke="${line}" stroke-width="${aw + 5}" fill="none" stroke-linecap="round"/><path d="${armR}" stroke="${body}" stroke-width="${aw}" fill="none" stroke-linecap="round"/>`;
-  if (st >= 2 && up) { const r = 6 + st * 3; o += `<circle cx="44" cy="96" r="${r}" fill="${body}" stroke="${line}" stroke-width="3"/><circle cx="156" cy="96" r="${r}" fill="${body}" stroke="${line}" stroke-width="3"/><path d="M${44 - r / 2} ${94 - r / 3}q${r / 2} -${r / 2} ${r} 0M${156 - r / 2} ${94 - r / 3}q${r / 2} -${r / 2} ${r} 0" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/>`; }
-  const fy = up ? 64 : 164, fr = 6 + st * 1.5;
-  o += `<circle cx="${up ? 38 : 48}" cy="${fy}" r="${fr}" fill="${body}" stroke="${line}" stroke-width="3"/><circle cx="${up ? 162 : 152}" cy="${fy}" r="${fr}" fill="${body}" stroke="${line}" stroke-width="3"/>`;
-  o += `<ellipse cx="100" cy="116" rx="${44 + st}" ry="48" fill="${body}" stroke="${line}" stroke-width="3"/><ellipse cx="100" cy="136" rx="26" ry="20" fill="#fff" opacity=".18"/>`;
-  if (st >= 3) o += `<path d="M86 138l14 -8 14 8 -14 10z" fill="#fbbf24" stroke="#b45309" stroke-width="2"/><text x="100" y="142" text-anchor="middle" font-size="9" font-weight="900" fill="#7c2d12">B</text>`;
-  if (st >= 1) o += `<path d="M58 86Q100 70 142 86l-2 11Q100 82 60 97z" fill="#ef4444"/><path d="M140 88l18 -6 -4 10 8 8 -18 -4z" fill="#dc2626"/>`;
-  if (mood === "lazy") o += `<path d="M78 108q7 5 14 0M108 108q7 5 14 0" stroke="#1f2937" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
-  else {
-    const glow = st >= 4 ? "#22d3ee" : "#1f2937";
-    o += `<circle cx="85" cy="106" r="10" fill="#fff" stroke="#1f2937" stroke-width="2"/><circle cx="115" cy="106" r="10" fill="#fff" stroke="#1f2937" stroke-width="2"/><circle cx="87" cy="${st ? 104 : 108}" r="4.5" fill="${glow}"/><circle cx="113" cy="${st ? 104 : 108}" r="4.5" fill="${glow}"/>`;
-    if (mood === "tired") o += `<path d="M74 104a11 11 0 0122 0zM104 104a11 11 0 0122 0z" fill="${body}" stroke="#1f2937" stroke-width="2"/>`;
-    if (st >= 2 && mood === "ok") o += `<path d="M74 92l20 6M126 92l-20 6" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/>`;
-  }
-  o += `<circle cx="72" cy="124" r="6" fill="#f87171" opacity=".45"/><circle cx="128" cy="124" r="6" fill="#f87171" opacity=".45"/>`;
-  if (mood === "lazy") o += `<path d="M90 132q10 -5 20 0" stroke="#1f2937" stroke-width="3" fill="none"/><path d="M108 132q3 12 -1 15q-4 -6 1 -15" fill="#7dd3fc"/>`;
-  else if (mood === "tired") o += `<path d="M90 134h20" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>`;
-  else if (st === 0) o += `<path d="M86 130q4 -4 7 0t7 0 7 0 7 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  else o += `<path d="M84 126q16 18 32 0z" fill="#7f1d1d" stroke="#1f2937" stroke-width="2.5"/><path d="M88 128h24v3H88z" fill="#fff"/>`;
-  if (st >= 4) o += `<path d="M72 70l8-22 12 14 8-18 8 18 12-14 8 22z" fill="#fbbf24" stroke="#b45309" stroke-width="2.5"/><circle cx="100" cy="58" r="3.5" fill="#ef4444"/><circle cx="84" cy="62" r="2.5" fill="#22d3ee"/><circle cx="116" cy="62" r="2.5" fill="#22d3ee"/>`;
-  o += `</g>`;
-  if (st <= 1 || mood !== "ok") o += `<path d="M150 56q6 10 0 14q-6 -4 0 -14z" fill="#7dd3fc"/><path d="M48 46q5 8 0 11q-5 -3 0 -11z" fill="#7dd3fc"/>`;
-  if (st >= 3 && mood === "ok") o += `<path d="M172 22l-12 22h10l-8 20 20 -28h-10l8 -14z" fill="#fde047"/><path d="M28 130l-8 14h7l-5 12 13 -18h-7l5 -8z" fill="#fde047"/>`;
-  if (mood !== "ok") o += web + `<text x="140" y="60" font-size="18" font-weight="800" fill="#94a3b8" class="zzz">Z<tspan font-size="13" dy="-8">z</tspan><tspan font-size="10" dy="-6">z</tspan></text>`;
-  return o + "</svg>";
+  const up = mood === "ok", heavy = st >= 2 && up, shoe = (x, d) => `<path d="M${x} 176v9h${17 * d}q0-7 ${-8 * d}-8z" stroke="${red}" fill="${red}" fill-opacity=".5"/>`;
+  if (st >= 4) o += `<g class="aura">${wax(Array.from({ length: 14 }, (_, i) => { const c = Math.cos(i * Math.PI / 7), s = Math.sin(i * Math.PI / 7); return `<path d="M${100 + 78 * c} ${112 + 78 * s}L${100 + 104 * c} ${112 + 104 * s}" stroke="${gelb}"/>`; }).join(""), 7)}</g>`;
+  o += wax(`<path d="M44 190Q100 185 158 190M58 194Q100 191 140 194" stroke="${lila}" stroke-opacity=".5"/>`, 3);
+  o += `<g class="${up ? "hop" : ""}">`;
+  if (st >= 3) { const c = st >= 4 ? lila : red; o += wax(`<path d="M74 122Q56 150 46 180Q100 170 154 180Q144 150 126 122z" stroke="${c}" fill="${c}" fill-opacity=".3"/><path d="M70 134L56 174M78 146L68 174M130 134L144 174M122 146L132 174" stroke="${c}"/>`, 5); }
+  // Beine, Rumpf, Arme
+  o += wax(`<path d="M88 168V178M112 168V178"/>` + shoe(92, -1) + shoe(108, 1));
+  o += `<ellipse cx="100" cy="146" rx="29" ry="27" fill="${paper}"/>` + wax(`<ellipse cx="100" cy="146" rx="29" ry="27"/><path d="M84 150Q100 172 116 150" stroke="${red}" stroke-opacity=".7"/><path d="M88 158L94 148M95 162L102 149M103 162L110 149" stroke="${red}" stroke-opacity=".45"/>`);
+  const aw = 5 + st * .8, muskel = heavy ? `<path d="M56 134Q44 ${134 - st * 4} 42 122M144 134Q156 ${134 - st * 4} 158 122"/>` : "";
+  o += wax(up ? `<path d="M74 138Q44 144 32 106M126 138Q156 144 168 106"/>` + muskel : `<path d="M74 136Q56 146 58 166M126 136Q144 146 142 166"/>`, aw);
+  if (heavy) o += wax([32, 168].map((x) => `<path d="M${x - 13} 98h26" stroke="${lila}"/><path d="M${x - 14} 89v18M${x + 14} 89v18" stroke="${lila}" stroke-width="${5 + st}"/>`).join(""), 4);
+  o += [up ? 32 : 58, up ? 168 : 142].map((x) => `<circle cx="${x}" cy="${up ? 100 : 169}" r="6.5" fill="${paper}"/>`).join("") + wax([up ? 32 : 58, up ? 168 : 142].map((x) => `<circle cx="${x}" cy="${up ? 100 : 169}" r="6.5"/>`).join(""), 3.5);
+  o += head(mood, st, 100, 80, .156) + "</g>";
+  if (st <= 1 || !up) o += wax(`<path d="M170 50q7 11 0 15q-7-4 0-15zM30 42q6 9 0 13q-6-4 0-13z" stroke="${blau}" fill="${blau}" fill-opacity=".4"/>`, 2.5);
+  if (st >= 3 && up) o += wax(`<path d="M182 34l-10 18h9l-7 16M20 34l10 18h-9l7 16" stroke="${gelb}"/>`, 5);
+  if (!up) o += web + zzz(150, 40);
+  return (o + "</svg>").replaceAll("#WAX", "#" + f);
 }
 const stageOf = (ri) => (ri < ZERO ? ri - ZERO : Math.min(4, Math.floor((ri - ZERO) / 5)));
 function moodOf(s) { if (!s.any || train()[todayKey()]) return "ok"; return s.miss >= 3 ? "lazy" : s.miss >= 1 ? "tired" : "ok"; }
@@ -311,9 +315,9 @@ async function saveIcon(btn) {
     const img = new Image();
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg()); });
     const c = document.createElement("canvas"); c.width = c.height = 512;
-    const g = c.getContext("2d"); g.fillStyle = "#0b1730"; g.fillRect(0, 0, 512, 512); g.drawImage(img, 0, 0, 512, 512);
+    const g = c.getContext("2d"); g.fillStyle = WAX.paper; g.fillRect(0, 0, 512, 512); g.drawImage(img, 0, 0, 512, 512);
     const blob = await new Promise(r => c.toBlob(r, "image/png"));
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "burpee-icon.png";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "baeren-icon.png";
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast("Icon gespeichert.");
   } catch (e) { toast("Icon konnte nicht erzeugt werden."); }
