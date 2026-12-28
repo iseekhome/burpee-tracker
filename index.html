@@ -3,18 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Burpee Tracker</title>
-<meta name="description" content="Burpees pro Tag erfassen und auswerten.">
-<meta name="theme-color" content="#0f172a">
+<title>Fitness Tracker</title>
+<meta name="description" content="Burpees, Laufband und Gewicht erfassen und auswerten.">
+<meta name="theme-color" content="#182526">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 /* Layout: mobile app shell. Sticky app bar with tabs, one column of cards below.
-   Look follows the Lauf-Dashboard: dark slate only, cyan accent, sky bars, violet second color, system font. */
+   Look follows the crayon bear (app icon, mascot): dark paper, teal, red and violet crayon, system font. */
 :root{
-  --bg:#020617; --surface:#0c1426; --raised:#131d33; --fg:#f1f5f9; --muted:#94a3b8; --line:#1e293b; --gridline:#334155;
-  --accent:#22d3ee; --accent-soft:rgba(34,211,238,.14); --accent-ink:#020617; --bar:#38bdf8; --goal:#a78bfa; --good:#22c55e; --danger:#f87171; --warn:#fbbf24;
+  --bg:#101a1b; --surface:#182526; --raised:#223335; --fg:#f3eadc; --muted:#a9b5ae; --line:#354b4d; --gridline:#48605f;
+  --accent:#5cc0b6; --accent-soft:rgba(92,192,182,.16); --accent-ink:#0c1718; --bar:#5cc0b6; --goal:#b99be0; --run:#f0684d; --good:#9cc065; --danger:#ff8a73; --warn:#f0bb4a;
+  --wax:#f0684d; --gold:#f0b63a; --shadow:rgba(0,0,0,.5);
+  /* leicht schiefe Ecken, wie von Hand gezogen */
+  --wob:22px 15px 20px 14px/15px 21px 14px 22px; --wob-s:13px 9px 12px 8px/9px 13px 8px 12px;
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color-scheme:dark;
 }
@@ -25,16 +28,16 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--surface)}
 [hidden]{display:none!important}
 .wrap{max-width:720px;margin:0 auto;padding-block:16px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
-.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--surface);border-bottom:2px solid var(--accent)}
 .appbar-in{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:12px 4px}
 .hright{display:flex;align-items:center;gap:8px}
 h1{font-weight:600;font-size:1.45rem;line-height:1.1;margin:0;letter-spacing:-.01em}
-h1 span{color:var(--accent)}
+h1 span{color:var(--wax)}
 h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spacing:.2em;color:var(--muted)}
 .tabs{display:grid;grid-template-columns:1fr 1fr}
-.tabs button{font:inherit;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.2em;background:none;border:0;color:var(--muted);padding:14px 0 11px;border-bottom:2px solid transparent;cursor:pointer}
-.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs button{font:inherit;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.2em;background:none;border:0;color:var(--muted);padding:14px 0 10px;border-bottom:4px solid transparent;border-radius:0 0 6px 9px/0 0 4px 3px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--wax)}
 .subtabs{display:flex;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
 .subtabs button{flex:1;font:inherit;font-weight:600;font-size:.9rem;border:0;background:transparent;color:var(--muted);border-radius:9px;padding:9px 6px;cursor:pointer}
 .subtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -46,7 +49,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .gear{position:relative}
 .gear .sdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 2px var(--raised)}
 .gear .sdot.ok{background:var(--good)} .gear .sdot.warn{background:var(--warn)} .gear .sdot.err{background:var(--danger)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:var(--wob);padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 
 /* date picker */
@@ -56,10 +59,10 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .iconbtn svg{width:18px;height:18px}
 .datebtn{flex:1;min-width:0;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px}
 .datebtn:hover{border-color:var(--accent)}
-.datebtn .d1{font-weight:600;font-size:1.05rem}
+.datebtn .d1{white-space:nowrap;font-weight:600;font-size:1.05rem}
 .datebtn .d2{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .datebtn svg{width:18px;height:18px;color:var(--accent);flex:none}
-.cal{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:min(330px,calc(100vw - 32px));background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,.55);padding:14px}
+.cal{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:min(330px,calc(100vw - 32px));background:var(--surface);border:2px solid var(--accent);border-radius:16px;box-shadow:0 18px 40px var(--shadow);padding:14px}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .cal-head strong{font-size:1rem;font-weight:600}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
@@ -77,7 +80,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 
 /* sets */
 .sets{display:flex;flex-direction:column;gap:8px}
-.set{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px}
+.set{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px}
 .set label{font-weight:600;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.15em}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper button{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font-size:1.4rem;font-weight:600;cursor:pointer;line-height:1}
@@ -94,7 +97,7 @@ h2{font-weight:600;font-size:.78rem;margin:0;text-transform:uppercase;letter-spa
 .goalhint.done{color:var(--good);font-weight:600}
 .actions{display:flex;gap:8px;align-items:center}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12px}
-.btn{height:46px;padding:0 22px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
+.btn{height:46px;padding:0 22px;border-radius:var(--wob-s);border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:var(--raised);color:var(--fg);border:1px solid var(--line);font-weight:600}
 .link{background:none;border:0;color:var(--muted);font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer;padding:6px}
@@ -105,7 +108,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 
 /* stats */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.stat{background:var(--surface);border:2px solid var(--line);border-radius:var(--wob);padding:12px 14px;min-width:0}
 .stat small{display:block;font-size:.66rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.2em}
 .stat b{display:block;font-weight:600;font-size:1.5rem;line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
 .stat em{font-style:normal;font-size:.75rem;color:var(--muted)}
@@ -118,17 +121,18 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 .chart{position:relative;width:100%;min-width:0}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:.9rem;padding:0 20px}
-.tip{position:absolute;pointer-events:none;background:#0f172a;color:var(--fg);border:1px solid #334155;box-shadow:0 10px 24px rgba(0,0,0,.5);border-radius:10px;padding:8px 10px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-10px;z-index:5}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg);border:1.5px solid var(--accent);box-shadow:0 8px 20px var(--shadow);border-radius:10px;padding:8px 10px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-10px;z-index:5}
 .tip b{font-size:1.05rem;font-weight:600;display:block}
 .axis{fill:var(--muted);font-size:11px;font-family:var(--font);font-variant-numeric:tabular-nums}
 .grid{stroke:var(--gridline);stroke-width:1}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--bar)}
+.legend i.run{background:var(--run)}
 .legend i.goal{height:0;border-top:2px dashed var(--goal);border-radius:0;background:none;width:16px}
 .goalset{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
 .goals{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-.goals .goalset span{display:inline-block;width:150px}
+.goals .goalset span{display:inline-block;width:125px}
 .goalset input{width:70px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--fg);text-align:center;font:inherit;font-weight:700}
 
 /* history */
@@ -161,6 +165,11 @@ tr.pick:hover td{background:var(--raised)}
 .qr{background:#fff;padding:14px;border-radius:14px;width:min(300px,100%)}
 .qr svg{display:block;width:100%;height:auto}
 
+/* Laufen */
+.rrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+.rrow .field input{height:48px;width:100%;padding:0 8px;text-align:center;font-size:1.2rem;font-weight:600}
+.rrow .field label{letter-spacing:.06em;white-space:nowrap}
+
 /* Gewicht */
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:8px}
 .wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:dark}
@@ -174,13 +183,13 @@ tr.pick:hover td{background:var(--raised)}
 .gfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
 .gfields input,.gfields select{width:100%}
 .field select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;padding:0 10px;min-width:0}
-.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#d8cbb5}
 .legend i.wtr{height:0;border-top:3px solid var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wpr{height:0;border-top:2px dotted var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wbd{background:var(--goal);opacity:.4}
 @media (max-width:540px){.subtabs button{font-size:.8rem;padding:9px 2px}}
 
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:#0f172a;color:var(--fg);border:1px solid var(--accent);box-shadow:0 12px 30px rgba(0,0,0,.5);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:50;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--accent);color:var(--accent-ink);border:0;box-shadow:0 10px 26px var(--shadow);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:50;max-width:calc(100vw - 32px);pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -191,10 +200,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <div class="appbar">
   <div class="appbar-in">
     <header>
-      <h1>Burpee <span>Tracker</span></h1>
+      <h1>Fitness <span>Tracker</span></h1>
       <div class="hright">
-        <div class="streak" id="streak" title="Tage in Folge mit Burpees">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fb923c" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
+        <div class="streak" id="streak" title="Trainingstage in Folge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0684d" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
           <span><b id="streakN">0</b> in Folge</span>
         </div>
         <button class="iconbtn gear" id="gearBtn" type="button" aria-label="Einstellungen und Sync">
@@ -212,38 +221,50 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
 <div class="wrap">
  <div class="panel" id="panel-erfassen" role="tabpanel" aria-labelledby="tab-erfassen">
-  <section class="card" aria-labelledby="h-log">
-    <div class="card-head"><h2 id="h-log">Eintragen</h2><span class="status" id="status"></span></div>
-    <div class="datebar">
-      <button class="iconbtn" id="prevDay" type="button" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <button class="datebtn" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-        <span class="d1" id="d1">Heute</span><span class="d2" id="d2"></span>
-      </button>
-      <button class="iconbtn" id="nextDay" type="button" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
-      <div class="cal" id="cal" role="dialog" aria-label="Datum wählen" hidden>
-        <div class="cal-head">
-          <button class="iconbtn" id="calPrev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <strong id="calTitle"></strong>
-          <button class="iconbtn" id="calNext" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
-        </div>
-        <div class="cal-grid" id="calGrid"></div>
-        <div class="cal-foot"><span><span class="dot"></span>Tag mit Eintrag</span><button type="button" id="calToday">Heute</button></div>
+  <div class="datebar">
+    <button class="iconbtn" id="prevDay" type="button" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="datebtn" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span class="d1" id="d1">Heute</span><span class="d2" id="d2"></span>
+    </button>
+    <button class="iconbtn" id="nextDay" type="button" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="cal" id="cal" role="dialog" aria-label="Datum wählen" hidden>
+      <div class="cal-head">
+        <button class="iconbtn" id="calPrev" type="button" aria-label="Vorheriger Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <strong id="calTitle"></strong>
+        <button class="iconbtn" id="calNext" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-foot"><span><span class="dot"></span>Tag mit Eintrag</span><button type="button" id="calToday">Heute</button></div>
     </div>
-
+  </div>
+  <section class="card" aria-labelledby="h-log">
+    <div class="card-head"><h2 id="h-log">Burpees</h2><span class="status" id="status"></span></div>
     <div class="sets" id="sets"></div>
 
     <div class="totalrow">
       <div class="total"><b id="total">0</b><span>Burpees</span></div>
       <div class="actions">
-        <button class="link" id="delBtn" type="button" hidden>Tag löschen</button>
+        <button class="link" id="delBtn" type="button" hidden>Burpees löschen</button>
         <button class="btn" id="saveBtn" type="button">Speichern</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
       <div class="goalhint" id="goalhint"></div>
       <div class="goalhint" id="weekhint"></div>
     </div>
+  </section>
+  <section class="card" id="runCard" aria-labelledby="h-run">
+    <div class="card-head"><h2 id="h-run">Laufen</h2><span class="status" id="rDay"></span></div>
+    <div class="rrow">
+      <div class="field"><label for="rMin">Minuten</label><input id="rMin" type="text" inputmode="numeric" autocomplete="off" placeholder="40"></div>
+      <div class="field"><label for="rSec">Sekunden</label><input id="rSec" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="field"><label for="rKm">Entfernung km</label><input id="rKm" type="text" inputmode="decimal" autocomplete="off" placeholder="5,00"></div>
+      <div class="field"><label for="rInc">Steigung %</label><input id="rInc" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+    </div>
+    <p class="note" id="rWarn" role="alert" hidden></p>
+    <p class="help" id="rPreview"></p>
+    <div class="row"><button class="btn" id="rSave" type="button">Lauf speichern</button><button class="link" id="rCancel" type="button" hidden>Abbrechen</button></div>
+    <ul class="wlist" id="rList" hidden></ul>
   </section>
   <section class="card" id="weightCard" aria-labelledby="h-weight">
     <div class="card-head"><h2 id="h-weight">Gewicht</h2><span class="status" id="wTrend"></span></div>
@@ -261,30 +282,33 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <section class="card">
     <h2>Ziele</h2>
     <div class="goals">
-      <label class="goalset" for="goalInput"><span>Burpees pro Tag</span> <input id="goalInput" type="number" inputmode="numeric" min="0" max="9999" placeholder="–"></label>
-      <label class="goalset" for="weekGoalInput"><span>Burpees pro Woche</span> <input id="weekGoalInput" type="number" inputmode="numeric" min="0" max="99999" placeholder="–"></label>
+      <label class="goalset" for="goalInput"><span>Pro Tag</span> <input id="goalInput" type="number" inputmode="numeric" min="0" max="9999" placeholder="–"> Burpees</label>
+      <label class="goalset" for="weekGoalInput"><span>Pro Woche</span> <input id="weekGoalInput" type="number" inputmode="numeric" min="0" max="99999" placeholder="–"> Burpees</label>
+      <label class="goalset" for="runRateInput"><span>1 Minute Laufen</span> <input id="runRateInput" type="text" inputmode="decimal" autocomplete="off"> Burpees</label>
+      <p class="help">Läufe zählen umgerechnet für beide Ziele, die Serie und deine Punkte. Eine Änderung gilt auch für frühere Läufe.</p>
     </div>
   </section>
  </div>
 
  <div class="panel" id="panel-auswerten" role="tabpanel" aria-labelledby="tab-auswerten" hidden>
   <nav class="subtabs" role="tablist" aria-label="Auswertung">
-    <button type="button" role="tab" data-sub="tag" aria-selected="true">pro Tag</button>
-    <button type="button" role="tab" data-sub="woche" aria-selected="false">pro Woche</button>
+    <button type="button" role="tab" data-sub="tag" aria-selected="true">Tag</button>
+    <button type="button" role="tab" data-sub="woche" aria-selected="false">Woche</button>
+    <button type="button" role="tab" data-sub="laufen" aria-selected="false">Laufen</button>
     <button type="button" role="tab" data-sub="gewicht" aria-selected="false">Gewicht</button>
-    <button type="button" role="tab" data-sub="tabelle" aria-selected="false">Tabelle</button>
+    <button type="button" role="tab" data-sub="tabelle" aria-selected="false">Burpees</button>
   </nav>
 
   <section class="stats" id="burpeeStats" aria-label="Kennzahlen">
     <div class="stat"><small>Diese Woche</small><b id="sWeek">0</b><em id="sWeekSub">Mo–So</em></div>
-    <div class="stat"><small>Bester Tag</small><b id="sBest">0</b><em id="sBestSub">–</em></div>
-    <div class="stat"><small>Ø Trainingstag</small><b id="sAvg">0</b><em id="sAvgSub">–</em></div>
-    <div class="stat"><small>Gesamt</small><b id="sAll">0</b><em id="sAllSub">0 Tage</em></div>
+    <div class="stat"><small>Burpee-Rekord</small><b id="sBest">0</b><em id="sBestSub">–</em></div>
+    <div class="stat"><small>Ø Burpee-Tag</small><b id="sAvg">0</b><em id="sAvgSub">–</em></div>
+    <div class="stat"><small>Burpees gesamt</small><b id="sAll">0</b><em id="sAllSub">0 Tage</em></div>
   </section>
 
   <section class="card" aria-labelledby="h-day" data-sub-panel="tag">
     <div class="card-head">
-      <h2 id="h-day">Burpees pro Tag</h2>
+      <h2 id="h-day">Training pro Tag</h2>
       <div class="seg" role="group" aria-label="Zeitraum">
         <button type="button" data-r="14" aria-pressed="false">14 T</button>
         <button type="button" data-r="30" aria-pressed="true">30 T</button>
@@ -293,15 +317,32 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     </div>
     <div class="chart" id="chartDay"></div>
     <div class="card-head">
-      <div class="legend"><span><i></i>Burpees am Tag</span><span id="legGoal"><i class="goal"></i>Tagesziel</span></div>
+      <div class="legend"><span><i></i>Burpees</span><span><i class="run"></i>Laufen, umgerechnet</span><span id="legGoal"><i class="goal"></i>Tagesziel</span></div>
       <span class="since" id="sinceDay"></span>
     </div>
   </section>
 
   <section class="card" aria-labelledby="h-week" data-sub-panel="woche" hidden>
-    <div class="card-head"><h2 id="h-week">Burpees pro Woche</h2><span class="since" id="sinceWeek"></span></div>
+    <div class="card-head"><h2 id="h-week">Training pro Woche</h2><span class="since" id="sinceWeek"></span></div>
     <div class="chart" id="chartWeek"></div>
+    <div class="legend"><span><i></i>Burpees</span><span><i class="run"></i>Laufen, umgerechnet</span></div>
   </section>
+
+  <div class="panel" id="rPanel" data-sub-panel="laufen" hidden>
+    <section class="card" id="rEmpty"><p class="help">Noch kein Lauf eingetragen. Unter „Erfassen“ trägst du Dauer, Entfernung und Steigung vom Laufband ein.</p></section>
+    <section class="stats" id="rTiles" aria-label="Kennzahlen Laufen"></section>
+    <section class="card" id="rChartCard" aria-labelledby="h-rchart">
+      <div class="card-head"><h2 id="h-rchart">Kilometer</h2>
+        <div class="seg" role="group" aria-label="Ansicht"><button type="button" data-rv="lauf" aria-pressed="true">pro Lauf</button><button type="button" data-rv="woche" aria-pressed="false">pro Woche</button></div>
+      </div>
+      <div class="chart" id="rChart"></div>
+      <span class="since" id="rSince"></span>
+    </section>
+    <section class="card" id="rTableCard" aria-labelledby="h-rtable">
+      <div class="card-head"><h2 id="h-rtable">Alle Läufe</h2><span class="since">Tippen zum Bearbeiten</span></div>
+      <div class="tablewrap"><table id="rTable"></table></div>
+    </section>
+  </div>
 
   <div class="panel" id="wPanel" data-sub-panel="gewicht" hidden>
     <section class="card" id="wEmpty"><p class="help">Noch kein Gewicht eingetragen. Unter „Erfassen“ legst du los, am besten morgens und nüchtern.</p></section>
@@ -320,7 +361,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   </div>
 
   <section class="card" aria-labelledby="h-hist" data-sub-panel="tabelle" hidden>
-    <div class="card-head"><h2 id="h-hist">Alle Tage</h2><span class="since">Tippen zum Bearbeiten</span></div>
+    <div class="card-head"><h2 id="h-hist">Alle Burpee-Tage</h2><span class="since">Tippen zum Bearbeiten</span></div>
     <div class="tablewrap"><table><thead><tr><th>Datum</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Summe</th></tr></thead><tbody id="tbody"></tbody></table></div>
   </section>
  </div>
@@ -328,7 +369,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <div class="panel" id="panel-einstellungen" hidden>
   <section class="card" id="goalCard" aria-labelledby="h-goal">
     <div class="card-head"><h2 id="h-goal">Abnehmziel</h2><span class="status" id="gStatus" role="alert"></span></div>
-    <p class="help">Die Waage sinkt vor allem über die Essensmenge. Burpees halten dich fit und helfen später, das Gewicht zu halten. Bewertet wird nur der Trend, nie eine einzelne Messung. Er reagiert absichtlich langsam und liegt beim Abnehmen etwas über deiner letzten Messung.</p>
+    <p class="help">Die Waage sinkt vor allem über die Essensmenge. Training hält dich fit und hilft später, das Gewicht zu halten. Bewertet wird nur der Trend, nie eine einzelne Messung. Er reagiert absichtlich langsam und liegt beim Abnehmen etwas über deiner letzten Messung.</p>
     <div class="gfields">
       <div class="field"><label for="gStart">Start (kg)</label><input id="gStart" type="text" inputmode="decimal" autocomplete="off"></div>
       <div class="field"><label for="gTarget">Ziel (kg)</label><input id="gTarget" type="text" inputmode="decimal" autocomplete="off"></div>
@@ -338,14 +379,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <div class="field"><label for="gAge">Alter (optional)</label><input id="gAge" type="text" inputmode="numeric" autocomplete="off"></div>
       <div class="field"><label for="gSex">Geschlecht (optional)</label><select id="gSex"><option value="">keine Angabe</option><option value="m">männlich</option><option value="w">weiblich</option></select></div>
     </div>
-    <p class="help">Die Challenge startet mit deinem ersten Burpee-Tag. In Wochen mit zu wenig Burpees rückt das Zieldatum nach hinten. Alter und Geschlecht dienen nur der groben Kalorienschätzung.</p>
+    <p class="help">Die Challenge startet mit deinem ersten Trainingstag. In Wochen mit zu wenig Training rückt das Zieldatum nach hinten. Alter und Geschlecht dienen nur der groben Kalorienschätzung.</p>
     <div class="help" id="gInfo" hidden></div>
     <div class="row"><button class="btn" id="gSave" type="button">Ziel speichern</button></div>
   </section>
   <section class="card" aria-labelledby="h-sync">
     <div class="card-head"><h2 id="h-sync">Sync mit Turso</h2><span class="status" id="syncStatus"></span></div>
     <p class="help">Deine Einträge liegen immer auf diesem Gerät. Mit einer Turso-Datenbank werden sie zusätzlich zwischen Handy und PC abgeglichen. URL und Token bleiben nur auf diesem Gerät gespeichert.</p>
-    <div class="field"><label for="dbUrl">Datenbank-URL</label><input id="dbUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="libsql://burpees-name.turso.io"></div>
+    <div class="field"><label for="dbUrl">Datenbank-URL</label><input id="dbUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="libsql://fitness-name.turso.io"></div>
     <div class="field"><label for="dbToken">Token</label><input id="dbToken" type="password" autocomplete="off" spellcheck="false" placeholder="eyJhbGciOi…"></div>
     <div class="row">
       <button class="btn" id="connectBtn" type="button">Verbinden &amp; synchronisieren</button>
@@ -354,7 +395,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     </div>
     <button class="btn ghost" id="pairBtn" type="button" hidden>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-3px;margin-right:8px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></svg>Anderes Gerät verbinden</button>
-    <a class="btn" id="openAppLink" hidden>In der Burpees-App öffnen</a>
+    <a class="btn" id="openAppLink" hidden>In der Android-App öffnen</a>
     <div class="pair" id="pairBox" hidden>
       <p class="help">Scanne den Code mit der Kamera des anderen Geräts. Die App öffnet sich dort und verbindet sich von selbst. <strong>Zeig den Code niemandem sonst</strong>: Er enthält dein Token.</p>
       <div class="qr" id="qr" role="img" aria-label="QR-Code zum Verbinden eines weiteren Geräts"></div>
@@ -372,12 +413,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <section class="card" aria-labelledby="h-notify" id="notifyCard" hidden>
     <div class="card-head"><h2 id="h-notify">Erinnerungen</h2><span class="status" id="nStatus"></span></div>
     <label class="toggle"><input type="checkbox" id="nEvening"> <span>Abend-Erinnerung mit Wochenstand</span>
-      <input type="time" id="nEveningTime" value="19:00" aria-label="Uhrzeit der Abend-Erinnerung"></label>
+      <input type="time" id="nEveningTime" value="21:30" aria-label="Uhrzeit der Abend-Erinnerung"></label>
     <label class="toggle"><input type="checkbox" id="nWeigh"> <span id="nWeighText">Wiege-Erinnerung am Morgen</span></label>
     <div class="row" id="nPermRow" hidden><p class="help">Benachrichtigungen sind noch nicht erlaubt.</p><button class="btn" id="nPermBtn" type="button">Erlauben</button></div>
     <div class="row" id="nExactRow" hidden><p class="help">Damit die Erinnerung pünktlich kommt, braucht die App „Wecker &amp; Erinnerungen“.</p><button class="btn ghost" id="nExactBtn" type="button">Einstellung öffnen</button></div>
     <div class="row"><button class="btn ghost" id="nTestBtn" type="button">Test-Benachrichtigung</button></div>
-    <p class="help">Kommt nichts an? In den Android-Einstellungen unter Apps → Burpees → Akku auf „Nicht eingeschränkt“ stellen.</p>
+    <p class="help">Kommt nichts an? In den Android-Einstellungen unter Apps → Fitness → Akku auf „Nicht eingeschränkt“ stellen.</p>
   </section>
   <section class="card" aria-labelledby="h-backup">
     <div class="card-head"><h2 id="h-backup">Backup</h2></div>
@@ -395,7 +436,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <script src="vendor/qrcode.js"></script>
 <script src="points.js"></script>
 <script src="weight.js"></script>
+<script src="runs.js"></script>
 <script src="app.js"></script>
+<script src="runs-ui.js"></script>
 <script src="weight-ui.js"></script>
 <script src="glory.js"></script>
 <script src="native.js"></script>

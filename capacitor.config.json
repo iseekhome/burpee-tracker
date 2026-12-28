@@ -1,14 +1,18 @@
 {
   "appId": "io.github.iseekhome.burpees",
-  "appName": "Burpees",
+  "appName": "Fitness",
   "webDir": "www",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "backgroundColor": "#101A1B"
   },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_burpee",
-      "iconColor": "#22d3ee"
+      "iconColor": "#5cc0b6"
+    },
+    "SystemBars": {
+      "style": "DARK"
     }
   }
 }

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.4.0";
 const NSETS = 5;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");
@@ -29,6 +29,7 @@ const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && wi
    set:   { key: { v, u } }                 further synced settings (weekGoal, seen)
    setPending: { key: true }
    weights: { id: { at:"YYYY-MM-DDTHH:MM" (Ortszeit), g:Gramm, u } }   wTomb / wPending wie tomb / pending
+   runs: { id: { d:"YYYY-MM-DD", s:Sekunden, m:Meter, inc:Zehntel-%, g:Tagesziel, u } }   rTomb / rPending ebenso
    ===================================================================== */
 const STORE_KEY = "burpee.store.v1";
 const CFG_KEY = "burpee.sync.v1";
@@ -36,7 +37,7 @@ let store = loadStore();
 let cfg = loadCfg();
 
 function loadStore() {
-  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, set: {}, setPending: {}, weights: {}, wTomb: {}, wPending: {}, lastSync: "" };
+  const empty = { days: {}, tomb: {}, goal: { v: 0, u: "" }, pending: {}, goalPending: false, set: {}, setPending: {}, weights: {}, wTomb: {}, wPending: {}, runs: {}, rTomb: {}, rPending: {}, lastSync: "" };
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && s.days ? Object.assign(empty, s) : empty; }
   catch (e) { return empty; }
 }
@@ -50,6 +51,8 @@ function saveCfg(c) { cfg = c; try { c ? localStorage.setItem(CFG_KEY, JSON.stri
 
 const cleanSets = (arr) => Array.from({ length: NSETS }, (_, i) => Math.max(0, Math.min(999, Math.round(Number((arr || [])[i]) || 0))));
 const days = () => store.days;
+const runRate = () => { const v = Number(getSetting("runRate", 1)); return v >= 0 && v <= 20 ? v : 1; }; // Burpees pro Laufminute
+const train = () => Runs.merge(store.days, store.runs, runRate()); // Trainingstage: Burpees + Läufe, für Serie, Ziele, Punkte
 const goal = () => store.goal.v || 0;
 
 function putDay(k, sets) {
@@ -82,6 +85,14 @@ function putWeight(id, at, grams) {
 }
 function delWeight(id) { delete store.weights[id]; store.wTomb[id] = nowIso(); store.wPending[id] = true; persist(); scheduleSync(); }
 const weightList = () => Object.entries(store.weights).map(([id, w]) => ({ id, at: w.at, g: w.g })).sort((a, b) => (a.at < b.at ? -1 : 1));
+
+function putRun(id, d, r) {
+  id ||= `${d}-${Math.random().toString(36).slice(2, 10)}`;
+  store.runs[id] = { d, ...r, g: goal(), u: nowIso() }; delete store.rTomb[id];
+  store.rPending[id] = true; persist(); scheduleSync();
+}
+function delRun(id) { delete store.runs[id]; store.rTomb[id] = nowIso(); store.rPending[id] = true; persist(); scheduleSync(); }
+const runList = () => Object.entries(store.runs).map(([id, r]) => ({ id, ...r })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.u < b.u ? -1 : 1));
 
 /* =====================================================================
    Turso sync over the HTTP pipeline API (no library needed)
@@ -117,7 +128,12 @@ const SCHEMA = [
   { sql: "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL)" },
   // v1.3: Gewicht. Eigene Tabelle, ältere App-Versionen sehen sie einfach nicht.
   { sql: "CREATE TABLE IF NOT EXISTS weights (id TEXT PRIMARY KEY, at TEXT NOT NULL, grams INTEGER NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
+  // v1.4: Läufe. Nicht "runs": so heißt schon die Tabelle im Lauf-Dashboard. incline in Zehntel-Prozent
+  { sql: "CREATE TABLE IF NOT EXISTS treadmill_runs (id TEXT PRIMARY KEY, date TEXT NOT NULL, seconds INTEGER NOT NULL, meters INTEGER NOT NULL, incline INTEGER NOT NULL DEFAULT 0, goal INTEGER, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)" },
 ];
+const UPSERT_RUN = "INSERT INTO treadmill_runs (id, date, seconds, meters, incline, goal, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
+  "ON CONFLICT(id) DO UPDATE SET date = excluded.date, seconds = excluded.seconds, meters = excluded.meters, incline = excluded.incline, goal = excluded.goal, updated_at = excluded.updated_at, deleted = excluded.deleted " +
+  "WHERE excluded.updated_at > treadmill_runs.updated_at";
 const UPSERT_WEIGHT = "INSERT INTO weights (id, at, grams, updated_at, deleted) VALUES (?, ?, ?, ?, ?) " +
   "ON CONFLICT(id) DO UPDATE SET at = excluded.at, grams = excluded.grams, updated_at = excluded.updated_at, deleted = excluded.deleted " +
   "WHERE excluded.updated_at > weights.updated_at";
@@ -171,18 +187,36 @@ async function sync() {
     else if (t) { stmts.push({ sql: UPSERT_WEIGHT, args: [id, "", 0, t, 1] }); wSent[id] = t; }
     else delete store.wPending[id];
   }
+  const rSent = {};
+  for (const id of Object.keys(store.rPending)) {
+    const r = store.runs[id], t = store.rTomb[id];
+    if (r) { stmts.push({ sql: UPSERT_RUN, args: [id, r.d, r.s, r.m, r.inc, r.g ?? null, r.u, 0] }); rSent[id] = r.u; }
+    else if (t) { stmts.push({ sql: UPSERT_RUN, args: [id, "", 0, 0, 0, null, t, 1] }); rSent[id] = t; }
+    else delete store.rPending[id];
+  }
   const nPush = stmts.length;
   stmts.push({ sql: "SELECT date, sets, total, updated_at, deleted, goal FROM days" });
   stmts.push({ sql: "SELECT key, value, updated_at FROM settings" });
   stmts.push({ sql: "SELECT id, at, grams, updated_at, deleted FROM weights" });
+  stmts.push({ sql: "SELECT id, date, seconds, meters, incline, goal, updated_at, deleted FROM treadmill_runs" });
   try {
     const res = await turso(cfg, stmts);
-    const remoteDays = res[nPush], remoteSettings = res[nPush + 1], remoteWeights = res[nPush + 2];
+    const remoteDays = res[nPush], remoteSettings = res[nPush + 1], remoteWeights = res[nPush + 2], remoteRuns = res[nPush + 3];
     for (const [k, u] of Object.entries(sent)) { const cur = store.days[k] ? store.days[k].u : store.tomb[k]; if (cur === u) delete store.pending[k]; }
     if (goalSent && store.goal.u === goalSent) store.goalPending = false;
     for (const [key, u] of Object.entries(setSent)) if (store.set[key] && store.set[key].u === u) delete store.setPending[key];
     for (const [id, u] of Object.entries(wSent)) if ((store.weights[id] ? store.weights[id].u : store.wTomb[id]) === u) delete store.wPending[id];
+    for (const [id, u] of Object.entries(rSent)) if ((store.runs[id] ? store.runs[id].u : store.rTomb[id]) === u) delete store.rPending[id];
     let changed = false;
+    for (const r of remoteRuns) {
+      const localU = store.runs[r.id] ? store.runs[r.id].u : (store.rTomb[r.id] || "");
+      if (store.rPending[r.id] || r.updated_at <= localU) continue;
+      const run = { d: r.date, s: Number(r.seconds), m: Number(r.meters), inc: Number(r.incline), g: Number(r.goal) || 0, u: r.updated_at };
+      if (Number(r.deleted)) { delete store.runs[r.id]; store.rTomb[r.id] = r.updated_at; }
+      else if (Runs.valid(run)) { store.runs[r.id] = run; delete store.rTomb[r.id]; }
+      else continue;
+      changed = true;
+    }
     for (const r of remoteWeights) {
       const localU = store.weights[r.id] ? store.weights[r.id].u : (store.wTomb[r.id] || "");
       if (store.wPending[r.id] || r.updated_at <= localU) continue;
@@ -223,7 +257,7 @@ async function sync() {
 }
 function setSync(kind, text) { syncState = { kind, text }; renderSync(); }
 function renderSync() {
-  const dot = $("syncDot"), pend = Object.keys(store.pending).length + (store.goalPending ? 1 : 0);
+  const dot = $("syncDot"), pend = Object.keys(store.pending).length + Object.keys(store.rPending).length + (store.goalPending ? 1 : 0);
   let kind = syncState.kind, text = syncState.text;
   if (!cfg && kind !== "err" && kind !== "busy") { kind = "local"; text = "Nur auf diesem Gerät gespeichert"; }
   dot.className = "sdot " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : kind === "err" ? "err" : "");
@@ -291,6 +325,7 @@ async function connect() {
   if (store.goal.u) store.goalPending = true;
   for (const key of Object.keys(store.set)) store.setPending[key] = true;
   for (const id of [...Object.keys(store.weights), ...Object.keys(store.wTomb)]) store.wPending[id] = true;
+  for (const id of [...Object.keys(store.runs), ...Object.keys(store.rTomb)]) store.rPending[id] = true;
   schemaOk = false;
   persist(); toast("Verbunden"); await sync();
 }
@@ -302,8 +337,8 @@ function disconnect() {
    Backup
    ===================================================================== */
 async function exportData() {
-  const data = { app: "burpee-tracker", version: 2, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set, weights: store.weights, wTomb: store.wTomb };
-  const text = JSON.stringify(data, null, 2), name = `burpees-${todayKey()}.json`;
+  const data = { app: "burpee-tracker", version: 3, exportedAt: nowIso(), days: store.days, tomb: store.tomb, goal: store.goal, set: store.set, weights: store.weights, wTomb: store.wTomb, runs: store.runs, rTomb: store.rTomb };
+  const text = JSON.stringify(data, null, 2), name = `fitness-${todayKey()}.json`;
   if (IS_NATIVE) { // der Download-Weg unten geht in der Android-App nicht, dort öffnet sich der Speichern-Dialog
     try { const r = await window.Capacitor.Plugins.SaveFile.save({ name, text }); if (r.saved) toast("Backup gespeichert"); }
     catch (e) { toast("Backup konnte nicht gespeichert werden."); }
@@ -333,10 +368,16 @@ async function importData(file) {
       if (!w || !AT_RE.test(w.at) || !(w.g > 0) || !(w.u > localU)) continue;
       store.weights[id] = { at: w.at, g: Math.round(w.g), u: w.u }; delete store.wTomb[id]; store.wPending[id] = true; nw++;
     }
+    let nr = 0;
+    for (const [id, r] of Object.entries(data.runs || {})) {
+      const localU = store.runs[id] ? store.runs[id].u : (store.rTomb[id] || "");
+      if (!Runs.valid(r) || !(r.u > localU)) continue;
+      store.runs[id] = { d: r.d, s: Math.round(r.s), m: Math.round(r.m), inc: Math.round(r.inc), g: Number(r.g) || 0, u: r.u }; delete store.rTomb[id]; store.rPending[id] = true; nr++;
+    }
     persist(); loadForm(); renderAll(); scheduleSync(100);
-    const parts = [n && `${n} Tag${n === 1 ? "" : "e"}`, nw && `${nw} Messung${nw === 1 ? "" : "en"}`].filter(Boolean);
-    toast(parts.length ? parts.join(" und ") + " importiert" : "Nichts Neues in der Datei");
-  } catch (e) { toast("Die Datei ist kein Burpee-Backup."); }
+    const parts = [n && `${n} Tag${n === 1 ? "" : "e"}`, nw && `${nw} Messung${nw === 1 ? "" : "en"}`, nr && `${nr} ${nr === 1 ? "Lauf" : "Läufe"}`].filter(Boolean);
+    toast(parts.length ? parts.join(", ") + " importiert" : "Nichts Neues in der Datei");
+  } catch (e) { toast("Die Datei ist kein Backup dieser App."); }
 }
 
 /* =====================================================================
@@ -381,7 +422,7 @@ function loadForm() {
 function renderForm() {
   const tot = form.reduce((a, b) => a + b, 0), g = goal();
   $("total").textContent = nf.format(tot);
-  const sel = fromKey(selKey), tk = todayKey();
+  const sel = fromKey(selKey), tk = todayKey(), tr = train(), ran = tr[selKey] ? tr[selKey].run : 0, sum = tot + ran;
   const diff = Math.round((fromKey(tk) - sel) / 864e5);
   $("d1").textContent = diff === 0 ? "Heute" : diff === 1 ? "Gestern" : `${WD[sel.getDay()]} ${fmtShort(sel)}`;
   $("d2").textContent = diff <= 1 ? fmtLong(sel) : `${MONTHS[sel.getMonth()]} ${sel.getFullYear()}`;
@@ -392,15 +433,15 @@ function renderForm() {
   $("saveBtn").textContent = exists && dirty ? "Änderung speichern" : exists ? "Gespeichert" : "Speichern";
   const gh = $("goalhint");
   if (g > 0) {
-    $("prog").style.width = Math.min(100, (tot / g) * 100) + "%";
-    gh.classList.toggle("done", tot >= g);
-    gh.textContent = tot >= g ? `Tagesziel von ${g} geschafft!` : `Noch ${g - tot} bis zum Tagesziel von ${g}.`;
+    $("prog").style.width = Math.min(100, (sum / g) * 100) + "%";
+    gh.classList.toggle("done", sum >= g);
+    gh.textContent = (sum >= g ? `Tagesziel von ${g} geschafft!` : `Noch ${g - sum} bis zum Tagesziel von ${g}.`) + (ran ? ` Laufen zählt wie ${nf.format(ran)} Burpees.` : "");
   } else { $("prog").style.width = "0"; gh.classList.remove("done"); gh.textContent = "Setz unten ein Tagesziel, dann siehst du hier deinen Fortschritt."; }
   if (document.activeElement !== $("goalInput")) $("goalInput").value = g || "";
   const wg = weekGoal(), wh = $("weekhint");
   if (wg > 0) {
     const now = new Date(), mon = addDays(now, -((now.getDay() + 6) % 7)); let wsum = 0;
-    for (let i = 0; i < 7; i++) { const e = days()[keyOf(addDays(mon, i))]; if (e) wsum += e.total; }
+    for (let i = 0; i < 7; i++) { const e = tr[keyOf(addDays(mon, i))]; if (e) wsum += e.total; }
     const left = Math.max(0, wg - wsum), daysLeft = 7 - ((now.getDay() + 6) % 7), pct = Math.round((wsum / wg) * 100);
     wh.classList.toggle("done", left === 0);
     wh.textContent = left === 0 ? `Wochenziel geschafft: ${nf.format(wsum)} von ${nf.format(wg)} (${pct} %).`
@@ -412,7 +453,7 @@ function selectDay(k) {
   if (k > todayKey()) return;
   if (dirty && k !== selKey && !confirmLeave()) return;
   selKey = k; const d = fromKey(k); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
-  loadForm(); renderCal(); window.weightDay?.();
+  loadForm(); renderCal(); window.runDay?.(); window.weightDay?.();
 }
 let leaveWarned = false;
 function confirmLeave() {
@@ -427,14 +468,14 @@ function save() {
   putDay(selKey, form);
   dirty = false;
   if (tot > 0 && tot > prevBest && hadOthers) toast(`Neuer Rekord: ${tot} Burpees an einem Tag!`);
-  else if (tot > 0 && goal() > 0 && tot >= goal()) toast("Gespeichert. Tagesziel geschafft!");
+  else if (tot > 0 && goal() > 0 && train()[selKey].total >= goal()) toast("Gespeichert. Tagesziel geschafft!");
   else toast(tot === 0 ? "Eintrag entfernt" : "Gespeichert");
   renderAll();
 }
 let delArmed = false;
 function del() {
-  if (!delArmed) { delArmed = true; $("delBtn").textContent = "Wirklich löschen?"; setTimeout(() => { delArmed = false; $("delBtn").textContent = "Tag löschen"; }, 3500); return; }
-  delArmed = false; $("delBtn").textContent = "Tag löschen";
+  if (!delArmed) { delArmed = true; $("delBtn").textContent = "Wirklich löschen?"; setTimeout(() => { delArmed = false; $("delBtn").textContent = "Burpees löschen"; }, 3500); return; }
+  delArmed = false; $("delBtn").textContent = "Burpees löschen";
   form = Array(NSETS).fill(0); form.forEach((_, i) => $("set" + i).value = ""); save();
 }
 
@@ -445,13 +486,13 @@ function renderCal() {
   ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach(w => { const s = document.createElement("span"); s.className = "wd"; s.textContent = w; g.append(s); });
   const first = (calMonth.getDay() + 6) % 7;
   for (let i = 0; i < first; i++) g.append(document.createElement("span"));
-  const n = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), tk = todayKey();
+  const n = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), tk = todayKey(), tr = train();
   for (let d = 1; d <= n; d++) {
-    const k = keyOf(new Date(calMonth.getFullYear(), calMonth.getMonth(), d)), e = days()[k];
+    const k = keyOf(new Date(calMonth.getFullYear(), calMonth.getMonth(), d)), e = tr[k];
     const b = document.createElement("button"); b.type = "button"; b.className = "day"; b.textContent = d;
     if (k === tk) b.classList.add("today"); if (k === selKey) b.classList.add("sel"); if (e) b.classList.add("has");
     if (k > tk) b.disabled = true;
-    b.setAttribute("aria-label", fmtLong(fromKey(k)) + (e ? `, ${e.total} Burpees` : ""));
+    b.setAttribute("aria-label", fmtLong(fromKey(k)) + (e && e.b ? `, ${e.b} Burpees` : "") + (e && e.m ? ", gelaufen" : ""));
     b.onclick = () => { selectDay(k); if (selKey === k) closeCal(); };
     g.append(b);
   }
@@ -462,21 +503,21 @@ function closeCal() { $("cal").hidden = true; $("dateBtn").setAttribute("aria-ex
 
 /* ---------- stats ---------- */
 function computeStreak() {
-  let d = new Date(), n = 0;
-  if (!days()[keyOf(d)]) d = addDays(d, -1);
-  while (days()[keyOf(d)]) { n++; d = addDays(d, -1); }
-  return { n, todayOpen: !days()[todayKey()] };
+  let d = new Date(), n = 0; const tr = train();
+  if (!tr[keyOf(d)]) d = addDays(d, -1);
+  while (tr[keyOf(d)]) { n++; d = addDays(d, -1); }
+  return { n, todayOpen: !tr[todayKey()] };
 }
 function renderStats() {
   const st = computeStreak();
   $("streakN").textContent = st.n;
-  $("streak").title = st.n && st.todayOpen ? "Heute noch nichts eingetragen. Die Serie läuft weiter, wenn du heute trainierst." : "Tage in Folge mit Burpees";
+  $("streak").title = st.n && st.todayOpen ? "Heute noch nichts eingetragen. Die Serie läuft weiter, wenn du heute trainierst." : "Trainingstage in Folge";
   const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7));
-  let week = 0; for (let i = 0; i < 7; i++) { const d = days()[keyOf(addDays(monday, i))]; if (d) week += d.total; }
-  $("sWeek").textContent = nf.format(week);
+  let week = 0, ran = 0; const tr = train(); for (let i = 0; i < 7; i++) { const d = tr[keyOf(addDays(monday, i))]; if (d) { week += d.total; ran += d.run; } }
+  $("sWeek").textContent = nf.format(week); $("sWeekSub").textContent = ran ? `davon Laufen ${nf.format(ran)}` : "Mo–So";
   const entries = Object.entries(days());
   const all = entries.reduce((a, [, d]) => a + d.total, 0);
-  $("sAll").textContent = nf.format(all); $("sAllSub").textContent = `${entries.length} Trainingstag${entries.length === 1 ? "" : "e"}`;
+  $("sAll").textContent = nf.format(all); $("sAllSub").textContent = `an ${entries.length} Tag${entries.length === 1 ? "" : "en"}`;
   if (entries.length) {
     const [bk, bd] = entries.reduce((a, b) => (b[1].total > a[1].total ? b : a));
     $("sBest").textContent = nf.format(bd.total); $("sBestSub").textContent = fmtLong(fromKey(bk)).replace(/^\w+, /, "");
@@ -507,7 +548,11 @@ function barChart(el, data, opts) {
     const x = m.l + i * step + (step - bw) / 2;
     if (d.v > 0) {
       const top = y(d.v), h = m.t + ih - top, r = Math.min(4, bw / 2, h);
-      svg.insertAdjacentHTML("beforeend", `<path d="M${x} ${m.t + ih} V${top + r} Q${x} ${top} ${x + r} ${top} H${x + bw - r} Q${x + bw} ${top} ${x + bw} ${top + r} V${m.t + ih} Z" fill="var(--bar)"/>`);
+      svg.insertAdjacentHTML("beforeend", `<path d="M${x} ${m.t + ih} V${top + r} Q${x} ${top} ${x + r} ${top} H${x + bw - r} Q${x + bw} ${top} ${x + bw} ${top + r} V${m.t + ih} Z" fill="${d.run >= d.v ? "var(--run)" : "var(--bar)"}"/>`);
+      if (d.run > 0 && d.run < d.v) { // Laufanteil oben auf dem Balken
+        const cut = y(d.v - d.run), rr = Math.min(r, cut - top);
+        svg.insertAdjacentHTML("beforeend", `<path d="M${x} ${cut} V${top + rr} Q${x} ${top} ${x + rr} ${top} H${x + bw - rr} Q${x + bw} ${top} ${x + bw} ${top + rr} V${cut} Z" fill="var(--run)"/>`);
+      }
     }
     if ((data.length - 1 - i) % labelEvery === 0) svg.insertAdjacentHTML("beforeend", `<text class="axis" x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${d.label}</text>`);
   });
@@ -523,7 +568,7 @@ function barChart(el, data, opts) {
     r.setAttribute("x", m.l + i * step); r.setAttribute("y", m.t); r.setAttribute("width", step); r.setAttribute("height", ih); r.setAttribute("fill", "transparent");
     const show = () => {
       hl.setAttribute("x", m.l + i * step); hl.setAttribute("y", m.t); hl.setAttribute("width", step); hl.setAttribute("height", ih); hl.setAttribute("opacity", ".06");
-      tip.textContent = ""; const t = document.createElement("div"); t.textContent = d.title; const b = document.createElement("b"); b.textContent = `${nf.format(d.v)} Burpees`; tip.append(t, b);
+      tip.textContent = ""; const t = document.createElement("div"); t.textContent = d.title; const b = document.createElement("b"); b.textContent = d.main ?? `${nf.format(d.v)} Burpees`; tip.append(t, b);
       if (d.sub) { const s = document.createElement("div"); s.textContent = d.sub; tip.append(s); }
       tip.hidden = false;
       const px = ((m.l + i * step + step / 2) / W) * el.clientWidth;
@@ -538,31 +583,33 @@ function barChart(el, data, opts) {
   el.append(svg, tip);
   if (!data.some(d => d.v > 0)) { const e = document.createElement("div"); e.className = "empty"; e.textContent = opts.empty; el.append(e); }
 }
-const firstKey = () => Object.keys(days()).sort()[0] || null;
+const firstKey = () => Object.keys(train()).sort()[0] || null;
 function renderCharts() {
   if ($("panel-auswerten").hidden) return;
-  window.renderWeightStats?.();
+  window.renderWeightStats?.(); window.renderRunStats?.();
+  const tr = train(), kmText = (m) => `${(m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km gelaufen`;
   const tk = todayKey(), dayData = [], fk = firstKey(), g = goal();
   $("legGoal").hidden = !(g > 0);
   // never show days before the first entry
   const span = fk ? Math.min(range, Math.round((fromKey(tk) - fromKey(fk)) / 864e5) + 1) : 0;
   $("sinceDay").textContent = fk && span < range ? `seit erster Erfassung am ${fmtShort(fromKey(fk))}` : "";
   for (let i = span - 1; i >= 0; i--) {
-    const d = addDays(new Date(), -i), k = keyOf(d), e = days()[k];
-    dayData.push({ key: k, v: e ? e.total : 0, label: fmtShort(d), title: fmtLong(d), sub: e ? "Sätze: " + e.sets.filter(Boolean).join(" · ") : "kein Training" });
+    const d = addDays(new Date(), -i), k = keyOf(d), e = tr[k];
+    dayData.push({ key: k, v: e ? e.total : 0, run: e ? e.run : 0, label: fmtShort(d), title: fmtLong(d), main: e && e.m ? `Zählt ${nf.format(e.total)}` : undefined,
+      sub: e ? [e.b && "Sätze: " + e.sets.filter(Boolean).join(" · "), e.m && kmText(e.m)].filter(Boolean).join(" | ") : "kein Training" });
   }
-  barChart($("chartDay"), dayData, { goal: g, label: `Burpees pro Tag, letzte ${range} Tage`, empty: "Noch keine Burpees eingetragen. Unter „Erfassen“ legst du los!",
+  barChart($("chartDay"), dayData, { goal: g, label: `Training pro Tag, letzte ${range} Tage`, empty: "Noch kein Training eingetragen. Unter „Erfassen“ legst du los!",
     onPick: (d) => { selectDay(d.key); showTab("erfassen"); } });
   const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7)), wk = [];
   let weeks = 0;
   if (fk) { const f = fromKey(fk), fMon = addDays(f, -((f.getDay() + 6) % 7)); weeks = Math.min(12, Math.round((monday - fMon) / (7 * 864e5)) + 1); }
   $("sinceWeek").textContent = weeks && weeks < 12 ? "seit erster Erfassung" : weeks ? "letzte 12 Wochen" : "";
   for (let w = weeks - 1; w >= 0; w--) {
-    const start = addDays(monday, -7 * w); let sum = 0, n = 0;
-    for (let i = 0; i < 7; i++) { const e = days()[keyOf(addDays(start, i))]; if (e) { sum += e.total; n++; } }
-    wk.push({ v: sum, label: fmtShort(start), title: `Woche ab ${fmtLong(start)}`, sub: `${n} Trainingstag${n === 1 ? "" : "e"}` });
+    const start = addDays(monday, -7 * w); let sum = 0, run = 0, m = 0, n = 0;
+    for (let i = 0; i < 7; i++) { const e = tr[keyOf(addDays(start, i))]; if (e) { sum += e.total; run += e.run; m += e.m; n++; } }
+    wk.push({ v: sum, run, main: m ? `Zählt ${nf.format(sum)}` : undefined, label: fmtShort(start), title: `Woche ab ${fmtLong(start)}`, sub: `${n} Trainingstag${n === 1 ? "" : "e"}` + (m ? ` | ${kmText(m)}` : "") });
   }
-  barChart($("chartWeek"), wk, { height: 220, label: "Burpees pro Woche", empty: "Hier erscheinen deine Wochensummen, sobald du den ersten Tag erfasst hast." });
+  barChart($("chartWeek"), wk, { height: 220, label: "Training pro Woche", empty: "Hier erscheinen deine Wochensummen, sobald du den ersten Tag erfasst hast." });
 }
 function renderTable() {
   const tb = $("tbody"); tb.textContent = "";
@@ -581,13 +628,13 @@ function renderTable() {
     tb.append(tr);
   });
 }
-function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); window.renderGlory?.(); window.renderWeight?.(); }
+function renderAll() { renderForm(); renderStats(); renderCharts(); renderTable(); renderSync(); if (!$("cal").hidden) renderCal(); window.renderGlory?.(); window.renderRuns?.(); window.renderWeight?.(); }
 
 /* ---------- misc ---------- */
 function setStatus(t, kind) { $("status").textContent = t; $("status").className = "status " + (kind || ""); }
 let toastT; function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 3000); }
 
-/* ---------- tabs (hash: #erfassen, #tag, #woche, #tabelle, #einstellungen) ---------- */
+/* ---------- tabs (hash: #erfassen, #tag, #woche, #laufen, #gewicht, #tabelle, #einstellungen) ---------- */
 let sub = "tag";
 function showTab(tab, subTab, fromHashChange) {
   if (subTab) sub = subTab;
@@ -598,7 +645,7 @@ function showTab(tab, subTab, fromHashChange) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sub === sub)));
   document.querySelectorAll("[data-sub-panel]").forEach(p => p.hidden = p.dataset.subPanel !== sub);
-  $("burpeeStats").hidden = sub === "gewicht";
+  $("burpeeStats").hidden = sub === "gewicht" || sub === "laufen";
   if (tab !== "erfassen") closeCal();
   if (tab === "einstellungen" && cfg) { $("dbUrl").value = cfg.url; $("dbToken").value = cfg.token; }
   const h = "#" + (tab === "auswerten" ? sub : tab);
@@ -609,7 +656,7 @@ function showTab(tab, subTab, fromHashChange) {
 }
 function fromHash() {
   const h = location.hash.slice(1);
-  if (["tag", "woche", "gewicht", "tabelle"].includes(h)) showTab("auswerten", h, true);
+  if (["tag", "woche", "laufen", "gewicht", "tabelle"].includes(h)) showTab("auswerten", h, true);
   else if (h === "einstellungen") showTab("einstellungen", null, true);
   else if (h === "ruhm" && $("panel-ruhm")) showTab("ruhm", null, true);
   else showTab("erfassen", null, true);
@@ -656,7 +703,7 @@ document.addEventListener("visibilitychange", () => {
   lastToday = todayKey(); renderAll(); scheduleSync(100);
 });
 let lastToday = todayKey();
-$("version").textContent = `Burpee Tracker ${APP_VERSION}`;
+$("version").textContent = `Fitness Tracker ${APP_VERSION}`;
 
 const pairing = readPairHash();
 fromHash(); loadForm(); renderAll();

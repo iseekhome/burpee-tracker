@@ -61,9 +61,9 @@
 
   const mondayKey = (k) => addKey(k, -((fromKey(k).getDay() + 6) % 7));
 
-  // Challenge: beginnt am ersten Tag mit Burpees und dauert `weeks` volle Wochen.
+  // Challenge: beginnt am ersten Trainingstag und dauert `weeks` volle Wochen.
   // Jede abgeschlossene Woche zählt nur so viel, wie vom Wochenziel geschafft wurde (höchstens ganz).
-  // Wenig Burpees = das Zieldatum rückt entsprechend nach hinten, nie nach vorn.
+  // Wenig Training = das Zieldatum rückt entsprechend nach hinten, nie nach vorn.
   //   days: { key: { total } }, goalFor(montag): Wochenziel dieser Woche (0 = keins, dann zählen 4 Trainingstage)
   function challenge(days, weeks, goalFor, today) {
     const first = Object.keys(days).filter((k) => k <= today).sort()[0];

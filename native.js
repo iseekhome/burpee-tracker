@@ -19,15 +19,18 @@
   const ID_EVENING = 1000, ID_WEIGH = 1100, ID_PLANNED_END = 1200, ID_TEST = 9000;
   const CHANNEL = "reminders";
 
-  let ncfg = Object.assign({ evening: true, eveningTime: "19:00", weigh: true, asked: false }, readJson(NKEY));
+  let ncfg = Object.assign({ evening: true, eveningTime: "21:30", weigh: true, asked: false }, readJson(NKEY));
   function readJson(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function saveN() { try { localStorage.setItem(NKEY, JSON.stringify(ncfg)); } catch (e) {} }
+
+  // 1.4: neue Standardzeit 21:30. Nur wer noch die alte Standardzeit hat, wird einmalig umgestellt.
+  if (!ncfg.v14) { if (ncfg.eveningTime === "19:00") ncfg.eveningTime = "21:30"; ncfg.v14 = true; saveN(); }
 
   const atTime = (d, hhmm) => { const [h, m] = hhmm.split(":").map(Number); const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
   const mondayOf = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return addDays(x, -((x.getDay() + 6) % 7)); };
   function weekTotal(monday, uptoKey) {
-    let t = 0;
-    for (let i = 0; i < 7; i++) { const k = keyOf(addDays(monday, i)); if (k > uptoKey) break; const e = days()[k]; if (e) t += e.total; }
+    let t = 0; const tr = train();
+    for (let i = 0; i < 7; i++) { const k = keyOf(addDays(monday, i)); if (k > uptoKey) break; const e = tr[k]; if (e) t += e.total; }
     return t;
   }
 
@@ -43,11 +46,12 @@
       if (left === 0) week.push(`Wochenziel geschafft: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %)`);
       else week.push(`Woche: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %)`,
         `Noch ${nf.format(left)}, also ${nf.format(Math.ceil(left / daysLeft))} pro Tag bis Sonntag`);
-    } else week.push(wk > 0 ? `Diese Woche bisher: ${nf.format(wk)} Burpees` : "Neue Woche, neue Runde");
-    const e = k === tk ? days()[k] : null;
-    if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: [`${e.total} Burpees heute`, ...week].join("\n") };
-    if (e) return { title: `${e.total} Burpees heute`, body: [...(g ? [`Noch ${g - e.total} bis zum Tagesziel`] : []), ...week].join("\n") };
-    return { title: "Zeit für ein paar Burpees", body: [...week, ...(g ? [`Tagesziel heute: ${g}`] : []), "Ein Satz reicht schon."].join("\n") };
+    } else week.push(wk > 0 ? `Diese Woche bisher: ${nf.format(wk)}` : "Neue Woche, neue Runde");
+    const e = k === tk ? train()[k] : null;
+    const did = e && [e.b && `${e.b} Burpees`, e.m && `${(e.m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km gelaufen`].filter(Boolean).join(" und ");
+    if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: [`Heute: ${did}`, ...week].join("\n") };
+    if (e) return { title: `Heute: ${did}`, body: [...(g ? [`Noch ${g - e.total} bis zum Tagesziel`] : []), ...week].join("\n") };
+    return { title: "Zeit für dein Training", body: [...week, ...(g ? [`Tagesziel heute: ${g}`] : []), "Ein Satz Burpees oder eine Runde Laufband reicht schon."].join("\n") };
   }
 
 
@@ -75,10 +79,10 @@
       const now = new Date(), list = [];
       for (let i = 0; i < DAYS_AHEAD; i++) {
         const d = addDays(now, i), at = atTime(d, ncfg.eveningTime), w = ncfg.weigh && weighText(keyOf(d)), wAt = atTime(d, weighAt());
-        if (w && wAt > now) list.push({ id: ID_WEIGH + i, title: w.title, body: w.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee", schedule: { at: wAt, allowWhileIdle: true } });
+        if (w && wAt > now) list.push({ id: ID_WEIGH + i, title: w.title, body: w.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#5cc0b6", schedule: { at: wAt, allowWhileIdle: true } });
         if (!ncfg.evening || at <= now) continue;
         const t = eveningText(d);
-        list.push({ id: ID_EVENING + i, title: t.title, body: t.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee",
+        list.push({ id: ID_EVENING + i, title: t.title, body: t.body, channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#5cc0b6",
           schedule: { at, allowWhileIdle: true } });
       }
       if (list.length) await LN.schedule({ notifications: list });
@@ -90,7 +94,7 @@
     const perm = await ensurePermission();
     if (perm !== "granted") return toast("Benachrichtigungen sind für die App ausgeschaltet.");
     const t = eveningText(new Date());
-    await LN.schedule({ notifications: [{ id: ID_TEST, title: t.title, body: t.body + " (Test)", channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#22d3ee",
+    await LN.schedule({ notifications: [{ id: ID_TEST, title: t.title, body: t.body + " (Test)", channelId: CHANNEL, smallIcon: "ic_stat_burpee", iconColor: "#5cc0b6",
       schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
     toast("Test kommt in 5 Sekunden");
   }

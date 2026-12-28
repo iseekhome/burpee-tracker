@@ -23,7 +23,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Tests (Punkte-Logik)
+      - name: Tests
         run: npm ci && npm test
 
       - name: Web-App in Android-Projekt kopieren
@@ -62,15 +62,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/burpees-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/fitness-$VERSION_NAME.apk"
           rm -f "$ANDROID_KEYSTORE_FILE"
 
       - name: Als Build-Artefakt ablegen
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: burpees-${{ env.VERSION_NAME }}
-          path: burpees-*.apk
+          name: fitness-${{ env.VERSION_NAME }}
+          path: fitness-*.apk
           retention-days: 14
 
       - name: Release veröffentlichen
@@ -78,6 +78,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" burpees-*.apk \
-            --title "Burpees $VERSION_NAME" \
+          gh release create "$GITHUB_REF_NAME" fitness-*.apk \
+            --title "Fitness Tracker $VERSION_NAME" \
             --notes "APK herunterladen und auf dem Handy öffnen. Updates installieren sich über die alte Version, die Daten bleiben erhalten."
