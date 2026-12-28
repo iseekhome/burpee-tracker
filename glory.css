@@ -45,12 +45,12 @@
 .ach b{font-size:.8rem;line-height:1.2}
 .ach small{font-size:.72rem;color:var(--muted);line-height:1.25}
 .ach.off{opacity:.55}
-.ach.shame{border-color:var(--wax);background:#fbe6dd}
+.ach.shame{border-color:var(--wax);background:#3a2320}
 .ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .ladder li{padding:10px 14px;border-radius:12px;background:var(--raised);border:1px solid var(--line);font-weight:600}
 .ladder li small{font-weight:500;color:var(--muted);margin-left:6px}
 .ladder li.cur{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.ladder li.cur small{color:#ffe3a3}
+.ladder li.cur small{color:#0c1718}
 .ladder li.low:not(.cur){border-color:var(--wax);color:var(--danger)}
 .ladder li.unk{color:var(--muted);border-style:dashed;letter-spacing:.2em}
 .ladder li.unk small{letter-spacing:0}
@@ -62,10 +62,10 @@
 .rules{font-size:.9rem;color:var(--fg)}
 .rules ul{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .rules b{color:var(--fg)}
-.gm{position:fixed;inset:0;z-index:100;display:none;overflow-y:auto;place-items:center;padding:20px;background:rgba(22,56,58,.72);backdrop-filter:blur(4px)}
+.gm{position:fixed;inset:0;z-index:100;display:none;overflow-y:auto;place-items:center;padding:20px;background:rgba(5,10,11,.84);backdrop-filter:blur(4px)}
 .gm.show{display:grid}
-.gm .box{margin:auto;position:relative;z-index:2;width:min(420px,100%);background:var(--bg);border:3px solid var(--accent);border-radius:var(--wob);padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px rgba(22,56,58,.4);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
-.gm.bad .box{background:var(--bg);border-color:var(--wax);animation:shake .6s}
+.gm .box{margin:auto;position:relative;z-index:2;width:min(420px,100%);background:var(--surface);border:3px solid var(--accent);border-radius:var(--wob);padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.gm.bad .box{background:var(--surface);border-color:var(--wax);animation:shake .6s}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-12px) rotate(-2deg)}40%{transform:translateX(10px) rotate(2deg)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
 .gm .art{display:grid;place-items:center;margin-bottom:12px}

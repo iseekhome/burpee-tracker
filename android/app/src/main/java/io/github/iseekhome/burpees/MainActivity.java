@@ -12,8 +12,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SaveFilePlugin.class);
         super.onCreate(savedInstanceState);
-        // Die App ist immer hell, also dunkle Symbole in Status- und Navigationsleiste, auch im Dunkelmodus
-        SystemBarStyle light = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT);
-        EdgeToEdge.enable(this, light, light);
+        // Die App ist immer dunkel, also helle Symbole in Status- und Navigationsleiste, auch wenn das Handy im hellen Modus ist
+        SystemBarStyle dark = SystemBarStyle.dark(Color.TRANSPARENT);
+        EdgeToEdge.enable(this, dark, dark);
     }
 }

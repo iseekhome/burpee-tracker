@@ -4,15 +4,15 @@
   "webDir": "www",
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#F7F0E6"
+    "backgroundColor": "#101A1B"
   },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_burpee",
-      "iconColor": "#0f6f70"
+      "iconColor": "#5cc0b6"
     },
     "SystemBars": {
-      "style": "LIGHT"
+      "style": "DARK"
     }
   }
 }

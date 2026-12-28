@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fitness Tracker</title>
 <meta name="description" content="Burpees, Laufband und Gewicht erfassen und auswerten.">
-<meta name="theme-color" content="#fffaf2">
+<meta name="theme-color" content="#182526">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 /* Layout: mobile app shell. Sticky app bar with tabs, one column of cards below.
-   Look follows the crayon bear (app icon, mascot): paper background, teal ink, red and violet crayon, system font. */
+   Look follows the crayon bear (app icon, mascot): dark paper, teal, red and violet crayon, system font. */
 :root{
-  --bg:#f7f0e6; --surface:#fffaf2; --raised:#efe4d3; --fg:#16383a; --muted:#5a6664; --line:#d9cab3; --gridline:#cbbba2;
-  --accent:#0f6f70; --accent-soft:rgba(15,111,112,.13); --accent-ink:#fffaf2; --bar:#0f6f70; --goal:#7d5ba6; --run:#d2402c; --good:#4d7024; --danger:#b52f1d; --warn:#8a5a00;
-  --wax:#d2402c; --gold:#e9a820; --shadow:rgba(84,60,30,.18);
+  --bg:#101a1b; --surface:#182526; --raised:#223335; --fg:#f3eadc; --muted:#a9b5ae; --line:#354b4d; --gridline:#48605f;
+  --accent:#5cc0b6; --accent-soft:rgba(92,192,182,.16); --accent-ink:#0c1718; --bar:#5cc0b6; --goal:#b99be0; --run:#f0684d; --good:#9cc065; --danger:#ff8a73; --warn:#f0bb4a;
+  --wax:#f0684d; --gold:#f0b63a; --shadow:rgba(0,0,0,.5);
   /* leicht schiefe Ecken, wie von Hand gezogen */
   --wob:22px 15px 20px 14px/15px 21px 14px 22px; --wob-s:13px 9px 12px 8px/9px 13px 8px 12px;
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  color-scheme:only light;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -155,7 +155,7 @@ tr.pick:hover td{background:var(--raised)}
 .toggle{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:15px}
 .toggle input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .toggle span{flex:1}
-.toggle input[type=time]{background:var(--raised);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color-scheme:light}
+.toggle input[type=time]{background:var(--raised);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;color-scheme:dark}
 .help{font-size:.85rem;color:var(--muted);margin:0}
 .help ol{margin:6px 0 0;padding-left:20px}
 .help code{background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:.8rem;color:var(--fg)}
@@ -172,7 +172,7 @@ tr.pick:hover td{background:var(--raised)}
 
 /* Gewicht */
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:8px}
-.wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:light}
+.wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:dark}
 .wrow #wKg{font-size:1.35rem;font-weight:600;text-align:center}
 .wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .wlist li{display:flex;align-items:center;gap:4px;background:var(--raised);border:1px solid var(--line);border-radius:10px}
@@ -183,7 +183,7 @@ tr.pick:hover td{background:var(--raised)}
 .gfields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
 .gfields input,.gfields select{width:100%}
 .field select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--fg);font:inherit;padding:0 10px;min-width:0}
-.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#8a7a63}
+.legend i.wpt{width:9px;height:9px;border-radius:50%;background:#d8cbb5}
 .legend i.wtr{height:0;border-top:3px solid var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wpr{height:0;border-top:2px dotted var(--accent);border-radius:0;background:none;width:16px}
 .legend i.wbd{background:var(--goal);opacity:.4}
@@ -203,7 +203,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <h1>Fitness <span>Tracker</span></h1>
       <div class="hright">
         <div class="streak" id="streak" title="Trainingstage in Folge">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d2402c" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0684d" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
           <span><b id="streakN">0</b> in Folge</span>
         </div>
         <button class="iconbtn gear" id="gearBtn" type="button" aria-label="Einstellungen und Sync">

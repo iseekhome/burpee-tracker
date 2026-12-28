@@ -95,7 +95,7 @@ const ICON = {
 const TIER = [["#d08a4a", "#7c4a1e"], ["#e2e8f0", "#64748b"], ["#fcd34d", "#b45309"], ["#67e8f9", "#0e7490"], ["#e9a8ff", "#7e22ce"]];
 function medal(a, on, size) {
   const id = "m" + (++uid);
-  if (!on) return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#f7f0e6" stroke="#b9a88c" stroke-width="3" stroke-dasharray="6 5"/><text x="50" y="64" text-anchor="middle" font-size="42" font-weight="800" fill="#b9a88c">?</text></svg>`;
+  if (!on) return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#1c2b2c" stroke="#5a7271" stroke-width="3" stroke-dasharray="6 5"/><text x="50" y="64" text-anchor="middle" font-size="42" font-weight="800" fill="#7d9492">?</text></svg>`;
   const shame = a[6] === "skull", [hi, lo] = shame ? ["#94a3b8", "#334155"] : TIER[a[5]];
   const burst = a[5] >= 3 && !shame ? `<polygon points="${Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 40 : 49, t = (i / 24) * Math.PI * 2; return `${50 + r * Math.cos(t)},${50 + r * Math.sin(t)}`; }).join(" ")}" fill="${hi}" opacity=".55"/>` : "";
   const crack = shame ? `<path d="M30 20l10 18-6 10 12 14-4 16" fill="none" stroke="#0b1220" stroke-width="3"/>` : "";
@@ -104,7 +104,7 @@ function medal(a, on, size) {
 
 // Burpi, der Bär. Kopf nach der Wachsmalzeichnung, aus der auch das App-Icon stammt (KOPF rechnet in deren Koordinaten).
 // st <0 = Couch-Elend (Tiefe), 0..4 = immer heroischer. mood: ok | tired | lazy
-const WAX = { paper: "#f7f0e6", teal: "#0f6f70", red: "#d2402c", lila: "#7d5ba6", gelb: "#e9a820", blau: "#4a9cc7", gruen: "#6b8e3a" };
+const WAX = { paper: "#182526", teal: "#5cc0b6", red: "#f0684d", lila: "#b99be0", gelb: "#f0b63a", blau: "#7cc0e6", gruen: "#9cc065" }; // paper = --surface
 function bearHead(mood, st) {
   const { paper, teal, red, gelb } = WAX, ok = mood === "ok";
   const eye = (x, y) => mood === "lazy" ? `<path d="M${x - 44} ${y}Q${x} ${y + 44} ${x + 44} ${y}"/>`
@@ -141,7 +141,7 @@ function burpi(st, mood, size, cls) {
     o += wax(`<path d="M146 188l4 1M134 190l3-2M122 189l4 1M62 190l3-2" stroke="${gelb}"/>`, 5);
     let mold = ""; for (let i = 0; i < depth * 5; i++) { const x = 20 + rnd(i) * 160, y = 78 + rnd(i + 7) * 100; mold += `<path d="M${x} ${y}q3-4 5 0t-3 4"/>`; }
     o += wax(`<g stroke="${gruen}">${mold}</g>`, 4);
-    for (let i = 0; i < Math.min(5, depth + 1); i++) { const x = 44 + rnd(i + 20) * 90, y = 26 + rnd(i + 30) * 34; o += `<g class="fly" style="animation-delay:${i * .37}s" fill="none" stroke="#3b3a4a" stroke-width="1.8" stroke-linecap="round"><ellipse cx="${x - 3}" cy="${y - 3}" rx="3.5" ry="2"/><ellipse cx="${x + 3}" cy="${y - 3}" rx="3.5" ry="2"/><circle cx="${x}" cy="${y}" r="2" fill="#3b3a4a"/></g>`; }
+    for (let i = 0; i < Math.min(5, depth + 1); i++) { const x = 44 + rnd(i + 20) * 90, y = 26 + rnd(i + 30) * 34; o += `<g class="fly" style="animation-delay:${i * .37}s" fill="none" stroke="#c9d0c8" stroke-width="1.8" stroke-linecap="round"><ellipse cx="${x - 3}" cy="${y - 3}" rx="3.5" ry="2"/><ellipse cx="${x + 3}" cy="${y - 3}" rx="3.5" ry="2"/><circle cx="${x}" cy="${y}" r="2" fill="#c9d0c8"/></g>`; }
     return (o + web + zzz(128, 66) + "</svg>").replaceAll("#WAX", "#" + f);
   }
   const up = mood === "ok", heavy = st >= 2 && up, shoe = (x, d) => `<path d="M${x} 176v9h${17 * d}q0-7 ${-8 * d}-8z" stroke="${red}" fill="${red}" fill-opacity=".5"/>`;
@@ -168,13 +168,13 @@ function moodOf(s) { if (!s.any || train()[todayKey()]) return "ok"; return s.mi
 function hourglass(f) {
   const id = "hg" + (++uid), h = 55 * f;
   return `<svg viewBox="0 0 80 140" width="80" height="140" role="img" aria-label="Punkte-Sanduhr, ${Math.round(f * 100)} Prozent deines Höchststands">
-  <defs><pattern id="${id}p" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#0f6f70"/><path d="M4 0l4 4-4 4-4-4z" fill="#6fb0a8"/></pattern>
+  <defs><pattern id="${id}p" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#2f8d86"/><path d="M4 0l4 4-4 4-4-4z" fill="#8fdcd2"/></pattern>
   <clipPath id="${id}t"><path d="M15 15h50L42 70h-4z"/></clipPath><clipPath id="${id}b"><path d="M38 70h4l23 55H15z"/></clipPath></defs>
-  <rect x="8" y="6" width="64" height="9" rx="3" fill="#e9a820"/><rect x="8" y="125" width="64" height="9" rx="3" fill="#e9a820"/>
-  <rect x="15" y="${15 + 55 * f}" width="50" height="${55 * (1 - f)}" fill="#e3d5bf" clip-path="url(#${id}t)"/>
+  <rect x="8" y="6" width="64" height="9" rx="3" fill="#f0b63a"/><rect x="8" y="125" width="64" height="9" rx="3" fill="#f0b63a"/>
+  <rect x="15" y="${15 + 55 * f}" width="50" height="${55 * (1 - f)}" fill="#2c4143" clip-path="url(#${id}t)"/>
   <rect x="15" y="${125 - h}" width="50" height="${h}" fill="url(#${id}p)" clip-path="url(#${id}b)"/>
-  ${f > 0 && f < 1 ? `<path d="M40 70v${55 - h}" stroke="#6fb0a8" stroke-width="2" stroke-dasharray="3 3" class="trickle"/>` : ""}
-  <path d="M15 15h50L42 70l23 55H15l23-55z" fill="none" stroke="#16383a" stroke-opacity=".7" stroke-width="2.5"/></svg>`;
+  ${f > 0 && f < 1 ? `<path d="M40 70v${55 - h}" stroke="#8fdcd2" stroke-width="2" stroke-dasharray="3 3" class="trickle"/>` : ""}
+  <path d="M15 15h50L42 70l23 55H15l23-55z" fill="none" stroke="#f3eadc" stroke-opacity=".7" stroke-width="2.5"/></svg>`;
 }
 
 /* ---------- Texte ---------- */
@@ -201,7 +201,7 @@ function threat(s, ri) {
 /* ---------- Überraschungen ---------- */
 let queue = [], open = false;
 function confetti(el, bad) {
-  const cols = bad ? ["#5a6664", "#8a7a63", "#4a9cc7"] : ["#0f6f70", "#e9a820", "#7d5ba6", "#d2402c", "#6b8e3a", "#4a9cc7"];
+  const cols = bad ? ["#a9b5ae", "#d8cbb5", "#7cc0e6"] : ["#5cc0b6", "#f0b63a", "#b99be0", "#f0684d", "#9cc065", "#7cc0e6"];
   el.innerHTML = Array.from({ length: bad ? 40 : 70 }, (_, i) => `<i class="${bad ? "drop" : "conf"}" style="left:${(i * 37) % 100}%;background:${cols[i % cols.length]};animation-delay:${((i * 53) % 100) / 60}s;animation-duration:${bad ? .9 + (i % 5) * .15 : 2.2 + (i % 7) * .3}s"></i>`).join("");
 }
 function showNext() {
@@ -258,13 +258,13 @@ function chart(s) {
   const x = (i) => m.l + (i / (data.length - 1)) * iw, y = (v) => m.t + ih - ((v - lo) / (hi - lo)) * ih;
   let o = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Punkteverlauf">`;
   [lo, (lo + hi) / 2, hi].forEach(v => { o += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="grid" stroke-dasharray="3 3"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${nf.format(Math.round(v))}</text>`; });
-  if (lo < 0) o += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="#d2402c" stroke-width="1.5"/><text class="axis" x="${W - m.r}" y="${y(0) - 5}" text-anchor="end" fill="#d2402c">null</text>`;
+  if (lo < 0) o += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="#f0684d" stroke-width="1.5"/><text class="axis" x="${W - m.r}" y="${y(0) - 5}" text-anchor="end" fill="#f0684d">null</text>`;
   const pts = data.map((d, i) => `${x(i)},${y(d.v)}`).join(" ");
-  o += `<polygon points="${m.l},${y(Math.max(lo, 0))} ${pts} ${x(data.length - 1)},${y(Math.max(lo, 0))}" fill="#0f6f70" opacity=".12"/><polyline points="${pts}" fill="none" stroke="#0f6f70" stroke-width="2.5" stroke-linejoin="round"/>`;
+  o += `<polygon points="${m.l},${y(Math.max(lo, 0))} ${pts} ${x(data.length - 1)},${y(Math.max(lo, 0))}" fill="#5cc0b6" opacity=".12"/><polyline points="${pts}" fill="none" stroke="#5cc0b6" stroke-width="2.5" stroke-linejoin="round"/>`;
   let maxR = rankOf(0);
   data.forEach((d, i) => {
-    if (i && d.v < data[i - 1].v) o += `<circle cx="${x(i)}" cy="${y(d.v)}" r="3.5" fill="#d2402c"/>`;
-    const r = rankOf(d.v); if (r > maxR) { maxR = r; o += `<path d="M${x(i)} ${y(d.v) - 12}l3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6z" fill="#e9a820"><title>${esc(RANKS[r][1])}</title></path>`; }
+    if (i && d.v < data[i - 1].v) o += `<circle cx="${x(i)}" cy="${y(d.v)}" r="3.5" fill="#f0684d"/>`;
+    const r = rankOf(d.v); if (r > maxR) { maxR = r; o += `<path d="M${x(i)} ${y(d.v) - 12}l3 6h6l-5 4 2 6-6-4-6 4 2-6-5-4h6z" fill="#f0b63a"><title>${esc(RANKS[r][1])}</title></path>`; }
   });
   [0, data.length - 1].forEach(i => { o += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="${i ? "end" : "start"}">${fmtShort(fromKey(data[i].k))}</text>`; });
   el.innerHTML = o + "</svg>";

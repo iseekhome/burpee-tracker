@@ -190,7 +190,7 @@
     const pj = idx.filter(([d]) => d.proj);
     if (pj.length > 1) o += `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" points="${pj.map(([d, i]) => `${X(i)},${Y(d.proj)}`).join(" ")}"/>`;
     const rad = data.length > 45 ? 2 : 4;
-    idx.forEach(([d, i]) => d.points.forEach((q) => { o += `<circle cx="${X(i, q.f)}" cy="${Y(q.kg)}" r="${q.main ? rad : 3}" fill="${q.odd ? "var(--warn)" : q.main ? "#8a7a63" : "none"}" stroke="${q.main ? "var(--surface)" : "#8a7a63"}" stroke-width="1.5"${d.few ? ' opacity=".5"' : ""}/>`; }));
+    idx.forEach(([d, i]) => d.points.forEach((q) => { o += `<circle cx="${X(i, q.f)}" cy="${Y(q.kg)}" r="${q.main ? rad : 3}" fill="${q.odd ? "var(--warn)" : q.main ? "#d8cbb5" : "none"}" stroke="${q.main ? "var(--surface)" : "#d8cbb5"}" stroke-width="1.5"${d.few ? ' opacity=".5"' : ""}/>`; }));
     if (data.length <= 45) idx.filter(([d]) => d.trend !== null && !d.future).slice(-1).forEach(([d, i]) => { o += `<circle cx="${X(i)}" cy="${Y(d.trend)}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`; });
     const bmax = Math.max(1, ...data.map((d) => d.burpees)), bw = Math.max(1.5, Math.min(40, step - Math.min(6, step * 0.25)));
     o += `<text class="axis" x="${m.l}" y="${m.t + h1 + gap - 8}">Training (Burpees, Laufen umgerechnet)</text><text class="axis" x="${m.l - 6}" y="${base2 - h2 + 4}" text-anchor="end">${nf.format(bmax)}</text><line class="grid" x1="${m.l}" x2="${Wd - m.r}" y1="${base2}" y2="${base2}"/>`;
