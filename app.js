@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.5.0";
 const NSETS = 5;
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");

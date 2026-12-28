@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { simPoints, penFor } = createRequire(import.meta.url)("../points.js");
+const P = createRequire(import.meta.url)("../points.js"), { simPoints, penFor } = P;
 
 const day = (total, g) => ({ total, sets: [total, 0, 0, 0, 0], ...(g ? { g } : {}) });
 
@@ -56,4 +56,20 @@ test("Verlauf hat einen Punkt pro Tag", () => {
   const r = simPoints({ "2026-12-01": day(5), "2026-12-05": day(5) }, 0, "2026-12-06");
   assert.equal(r.series.length, 6);
   assert.equal(r.series.at(-1).v, r.pts);
+});
+
+test("planTarget: Vorschlag erreicht das Ziel wirklich, und weniger reicht nicht", () => {
+  const days = { "2026-12-28": { total: 30, b: 30, g: 30 } }; // Montag
+  const at = (n, count) => { const all = { ...days }; for (let i = 1; i <= count; i++) { const d = new Date(2026, 11, 28 + i); all[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`] = { total: n, b: 0, m: 1, run: n, g: 30 }; } return P.simPoints(all, 30, Object.keys(all).sort().at(-1)).pts; };
+  const target = at(40, 6), p = P.planTarget(days, 30, "2026-12-28", target);
+  assert.deepEqual(p, { n: 40, from: "2026-12-29", to: "2027-01-03", sunday: true });
+  assert.ok(at(35, 6) < target);
+});
+test("planTarget: am Sonntag zählt die neue Woche, zu Fernes bekommt ein Datum, Unerreichbares null", () => {
+  const sun = { "2027-01-03": { total: 30, b: 30, g: 30 } };
+  assert.equal(P.planTarget(sun, 30, "2027-01-03", 100).sunday, true);
+  const far = P.planTarget(sun, 30, "2027-01-03", 2000);
+  assert.equal(far.sunday, false); assert.equal(far.n, 30); assert.ok(far.to > "2027-01-10");
+  assert.equal(P.planTarget(sun, 30, "2027-01-03", 1e6), null);
+  assert.ok(P.planTarget(sun, 0, "2027-01-03", 60)); // ohne Tagesziel
 });

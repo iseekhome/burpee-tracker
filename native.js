@@ -47,13 +47,36 @@
       else week.push(`Woche: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %)`,
         `Noch ${nf.format(left)}, also ${nf.format(Math.ceil(left / daysLeft))} pro Tag bis Sonntag`);
     } else week.push(wk > 0 ? `Diese Woche bisher: ${nf.format(wk)}` : "Neue Woche, neue Runde");
-    const e = k === tk ? train()[k] : null;
-    const did = e && [e.b && `${e.b} Burpees`, e.m && `${(e.m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km gelaufen`].filter(Boolean).join(" und ");
-    if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: [`Heute: ${did}`, ...week].join("\n") };
-    if (e) return { title: `Heute: ${did}`, body: [...(g ? [`Noch ${g - e.total} bis zum Tagesziel`] : []), ...week].join("\n") };
+    if (k === tk && train()[k]) return praiseText(k, train()[k], g, week);
     return { title: "Zeit für dein Training", body: [...week, ...(g ? [`Tagesziel heute: ${g}`] : []), "Ein Satz Burpees oder eine Runde Laufband reicht schon."].join("\n") };
   }
 
+  // Belohnung statt Erinnerung: Heute wurde schon trainiert. Lob, Stand und ein Vorschlag für den nächsten Rang.
+  const PRAISE = {
+    goal: ["Bärenstark, Tagesziel geschafft!", "Der Bär verneigt sich vor dir!", "Tagesziel erlegt. Stark!", "Heute warst du nicht zu bremsen!"],
+    run: ["Schön gelaufen heute!", "Das Laufband spricht von dir!", "Starke Runde, gut gemacht!"],
+    burpee: ["Stark, du warst heute dran!", "Der Boden kennt dich jetzt. Gut gemacht!", "Saubere Burpees heute!"],
+    both: ["Burpees und Laufband? Bärenstark!", "Doppelt trainiert, doppelt stolz!"],
+  };
+  const dayName = (key) => fromKey(key).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  function praiseText(k, e, g, week) {
+    const did = [e.b && `${nf.format(e.b)} Burpees`, e.m && `${(e.m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km gelaufen`].filter(Boolean).join(" und ");
+    const list = PRAISE[g && e.total >= g ? "goal" : e.b && e.m ? "both" : e.m ? "run" : "burpee"], n = gloryNext();
+    const body = [`Heute: ${did}${g && e.total < g ? `, noch ${nf.format(g - e.total)} bis zum Tagesziel` : ""}`,
+      `Rang: ${n.rank}, ${nf.format(n.pts)} ${Math.abs(n.pts) === 1 ? "Punkt" : "Punkte"}`];
+    if (n.streak > 1) body.push(`${n.streak} Tage in Folge aktiv`);
+    body.push(week[0], rankHint(k, g, n));
+    return { title: list[fromKey(k).getDate() % list.length], body: body.join("\n") };
+  }
+  function rankHint(k, g, n) {
+    if (n.target === null) return "Du bist ganz oben. Genieß die Aussicht!";
+    const p = planTarget(train(), g, k, n.target), name = n.known ? `„${n.known}“` : "der nächste Rang";
+    if (!p) return "Jeder aktive Tag bringt dich dem nächsten Rang näher.";
+    const rate = runRate(), what = `${p.n} Burpees${rate > 0 ? ` oder ${Math.ceil(p.n / rate)} Min. Laufband` : ""}`;
+    if (p.to === p.from) return `Tipp: Morgen ${what}, dann ist ${name} fällig!`;
+    return p.sunday ? `Tipp: Ab morgen täglich ${what}, dann ist ${name} am ${fromKey(p.to).toLocaleDateString("de-DE", { weekday: "long" })} fällig!`
+      : `Tipp: Mit täglich ${what} ist ${name} am ${dayName(p.to)} fällig.`;
+  }
 
   // Wiege-Erinnerung für Tag k, oder null: heute schon gewogen bzw. Gewicht wird (noch) nicht genutzt.
   const weighAt = () => (getSetting("profile", null) || {}).weighTime || "07:30";
