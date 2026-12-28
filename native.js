@@ -26,8 +26,8 @@
   const atTime = (d, hhmm) => { const [h, m] = hhmm.split(":").map(Number); const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
   const mondayOf = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return addDays(x, -((x.getDay() + 6) % 7)); };
   function weekTotal(monday, uptoKey) {
-    let t = 0;
-    for (let i = 0; i < 7; i++) { const k = keyOf(addDays(monday, i)); if (k > uptoKey) break; const e = days()[k]; if (e) t += e.total; }
+    let t = 0; const tr = train();
+    for (let i = 0; i < 7; i++) { const k = keyOf(addDays(monday, i)); if (k > uptoKey) break; const e = tr[k]; if (e) t += e.total; }
     return t;
   }
 
@@ -43,11 +43,12 @@
       if (left === 0) week.push(`Wochenziel geschafft: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %)`);
       else week.push(`Woche: ${nf.format(wk)} von ${nf.format(wg)} (${pct} %)`,
         `Noch ${nf.format(left)}, also ${nf.format(Math.ceil(left / daysLeft))} pro Tag bis Sonntag`);
-    } else week.push(wk > 0 ? `Diese Woche bisher: ${nf.format(wk)} Burpees` : "Neue Woche, neue Runde");
-    const e = k === tk ? days()[k] : null;
-    if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: [`${e.total} Burpees heute`, ...week].join("\n") };
-    if (e) return { title: `${e.total} Burpees heute`, body: [...(g ? [`Noch ${g - e.total} bis zum Tagesziel`] : []), ...week].join("\n") };
-    return { title: "Zeit für ein paar Burpees", body: [...week, ...(g ? [`Tagesziel heute: ${g}`] : []), "Ein Satz reicht schon."].join("\n") };
+    } else week.push(wk > 0 ? `Diese Woche bisher: ${nf.format(wk)}` : "Neue Woche, neue Runde");
+    const e = k === tk ? train()[k] : null;
+    const did = e && [e.b && `${e.b} Burpees`, e.m && `${(e.m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} km gelaufen`].filter(Boolean).join(" und ");
+    if (e && g && e.total >= g) return { title: "Tagesziel geschafft", body: [`Heute: ${did}`, ...week].join("\n") };
+    if (e) return { title: `Heute: ${did}`, body: [...(g ? [`Noch ${g - e.total} bis zum Tagesziel`] : []), ...week].join("\n") };
+    return { title: "Zeit für dein Training", body: [...week, ...(g ? [`Tagesziel heute: ${g}`] : []), "Ein Satz Burpees oder eine Runde Laufband reicht schon."].join("\n") };
   }
 
 

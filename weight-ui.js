@@ -17,7 +17,7 @@
   const weighTime = () => (profile() && profile().weighTime) || "07:30";
   function state() {
     const tk = todayKey(), p = profile(), series = W.trendSeries(weightList(), tk, weighTime());
-    const ch = p ? W.challenge(days(), p.weeks, weekGoalFor, tk) : null;
+    const ch = p ? W.challenge(train(), p.weeks, weekGoalFor, tk) : null;
     return { tk, p, ch, series, sum: W.summary(series, p, ch, tk) };
   }
 
@@ -104,9 +104,9 @@
     }
     const info = $("gInfo"), lines = []; info.textContent = ""; info.hidden = !p; if (!p) return;
     if (ch) {
-      lines.push(`Start: ${fmtFull(ch.startDate)}, dein erster Burpee-Tag.`);
-      lines.push(`Zieldatum: ${fmtFull(ch.targetDate)}` + (ch.shift ? `, ${ch.shift} Tag${ch.shift === 1 ? "" : "e"} später als geplant, weil Burpees gefehlt haben.` : "."));
-    } else lines.push("Die Challenge startet mit deinem ersten Burpee-Tag.");
+      lines.push(`Start: ${fmtFull(ch.startDate)}, dein erster Trainingstag.`);
+      lines.push(`Zieldatum: ${fmtFull(ch.targetDate)}` + (ch.shift ? `, ${ch.shift} Tag${ch.shift === 1 ? "" : "e"} später als geplant, weil Training gefehlt hat.` : "."));
+    } else lines.push("Die Challenge startet mit deinem ersten Trainingstag.");
     lines.push(`Das sind etwa ${kg((p.startKg - p.targetKg) / p.weeks, 2)} kg pro Woche.`);
     if (p.age && p.sex) { // Mifflin-St-Jeor, Faktor 1,2 für sitzenden Alltag
       const e = (10 * (sum ? sum.trend : p.startKg) + 6.25 * p.heightCm - 5 * p.age + (p.sex === "m" ? 5 : -161)) * 1.2;
@@ -124,7 +124,7 @@
   /* ---------- Auswertung ---------- */
   let view = "tag";
   const VIEWS = { tag: "letzte 30 Tage", woche: "letzte 12 Wochen", monat: "letzte 12 Monate", gesamt: "Start bis Ziel" };
-  const burpeesIn = (from, n) => { let t = 0; for (let i = 0; i < n; i++) { const e = days()[W.addKey(from, i)]; if (e) t += e.total; } return t; };
+  const burpeesIn = (from, n) => { const tr = train(); let t = 0; for (let i = 0; i < n; i++) { const e = tr[W.addKey(from, i)]; if (e) t += e.total; } return t; };
 
   function tiles({ p, ch, sum }) {
     const box = $("wTiles"); box.textContent = "";
@@ -150,7 +150,7 @@
     });
   }
   function daySlots({ tk, p, ch, series, sum }) {
-    const byDay = {}, trendOf = Object.fromEntries(series.map((d) => [d.k, d])), all = view === "gesamt";
+    const byDay = {}, trendOf = Object.fromEntries(series.map((d) => [d.k, d])), all = view === "gesamt", tr = train();
     weightList().forEach((m) => (byDay[m.at.slice(0, 10)] ||= []).push(m));
     let from = [series[0].k, all && ch ? ch.startDate : firstKey()].filter(Boolean).sort()[0], to = tk;
     if (!all) { const f = W.addKey(tk, -29); if (f > from) from = f; }
@@ -158,7 +158,7 @@
     const line = ch ? Object.fromEntries(W.targetLine(p, ch, to).map((x) => [x.k, x.kg])) : {}, out = [];
     for (let k = from; k <= to; k = W.addKey(k, 1)) {
       const t = trendOf[k], prev = trendOf[W.addKey(k, -1)], ms = byDay[k] || [], d = fromKey(k), future = k > tk;
-      const s = { k, label: fmtShort(d), title: fmtLong(d), burpees: days()[k] ? days()[k].total : 0, future, trend: t ? t.trend : null, est: !!(t && t.est) };
+      const s = { k, label: fmtShort(d), title: fmtLong(d), burpees: tr[k] ? tr[k].total : 0, future, trend: t ? t.trend : null, est: !!(t && t.est) };
       s.points = (all ? ms.slice(0, 1) : ms).map((m, i) => ({ f: all ? 0.5 : (Number(m.at.slice(11, 13)) * 60 + Number(m.at.slice(14))) / 1440, kg: m.g / 1000, main: i === 0, odd: i === 0 && t && t.odd }));
       if (line[k] !== undefined) s.band = [line[k] - W.BAND, line[k] + W.BAND];
       if (all && p && k >= tk && sum.rate !== null && sum.rate < -0.05) { const v = sum.trend + (sum.rate / 7) * W.diffDays(tk, k); if (v >= p.targetKg - 0.05) s.proj = v; }
@@ -169,7 +169,7 @@
     return out;
   }
 
-  // Zwei Felder übereinander auf einer Zeitachse: oben Gewicht, unten Burpees (bewusst keine zweite Skala im selben Feld).
+  // Zwei Felder übereinander auf einer Zeitachse: oben Gewicht, unten Training in Burpees, Läufe umgerechnet (bewusst keine zweite Skala im selben Feld).
   function draw(box, data) {
     box.textContent = ""; if (!data.length || !box.clientWidth) return;
     const Wd = Math.max(280, box.clientWidth), m = { t: 12, r: 8, l: 40 }, h1 = 190, gap = 30, h2 = 62, H = m.t + h1 + gap + h2 + 24, iw = Wd - m.l - m.r, step = iw / data.length;
@@ -179,7 +179,7 @@
     const u = [0.5, 1, 2, 5, 10, 20, 50].find((s) => (hi - lo) / s <= 5) || 100; lo = Math.floor(lo / u) * u; hi = Math.ceil(hi / u) * u;
     const X = (i, f = 0.5) => m.l + (i + f) * step, Y = (v) => m.t + h1 - ((v - lo) / (hi - lo)) * h1, base2 = m.t + h1 + gap + h2;
     const idx = data.map((d, i) => [d, i]);
-    let o = `<svg viewBox="0 0 ${Wd} ${H}" height="${H}" role="img" aria-label="Gewichtstrend und Burpees, ${VIEWS[view]}">`;
+    let o = `<svg viewBox="0 0 ${Wd} ${H}" height="${H}" role="img" aria-label="Gewichtstrend und Training, ${VIEWS[view]}">`;
     for (let v = lo; v <= hi + 1e-9; v += u) o += `<line class="grid" x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke-dasharray="3 3" opacity=".6"/><text class="axis" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${kg(v, u < 1 ? 1 : 0)}</text>`;
     const bd = idx.filter(([d]) => d.band);
     if (bd.length > 1) o += `<polygon fill="var(--goal)" opacity=".2" points="${[...bd.map(([d, i]) => `${X(i)},${Y(d.band[1])}`), ...[...bd].reverse().map(([d, i]) => `${X(i)},${Y(d.band[0])}`)].join(" ")}"/>`;
@@ -193,7 +193,7 @@
     idx.forEach(([d, i]) => d.points.forEach((q) => { o += `<circle cx="${X(i, q.f)}" cy="${Y(q.kg)}" r="${q.main ? rad : 3}" fill="${q.odd ? "var(--warn)" : q.main ? "#cbd5e1" : "none"}" stroke="${q.main ? "var(--surface)" : "#94a3b8"}" stroke-width="1.5"${d.few ? ' opacity=".5"' : ""}/>`; }));
     if (data.length <= 45) idx.filter(([d]) => d.trend !== null && !d.future).slice(-1).forEach(([d, i]) => { o += `<circle cx="${X(i)}" cy="${Y(d.trend)}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`; });
     const bmax = Math.max(1, ...data.map((d) => d.burpees)), bw = Math.max(1.5, Math.min(40, step - Math.min(6, step * 0.25)));
-    o += `<text class="axis" x="${m.l}" y="${m.t + h1 + gap - 8}">Burpees</text><text class="axis" x="${m.l - 6}" y="${base2 - h2 + 4}" text-anchor="end">${nf.format(bmax)}</text><line class="grid" x1="${m.l}" x2="${Wd - m.r}" y1="${base2}" y2="${base2}"/>`;
+    o += `<text class="axis" x="${m.l}" y="${m.t + h1 + gap - 8}">Training (Burpees, Laufen umgerechnet)</text><text class="axis" x="${m.l - 6}" y="${base2 - h2 + 4}" text-anchor="end">${nf.format(bmax)}</text><line class="grid" x1="${m.l}" x2="${Wd - m.r}" y1="${base2}" y2="${base2}"/>`;
     idx.forEach(([d, i]) => {
       if (!d.burpees) return; const h = Math.max(2, (d.burpees / bmax) * h2), r = Math.min(4, bw / 2, h), x = X(i) - bw / 2, y = base2 - h;
       o += `<path fill="var(--bar)" d="M${x} ${base2}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${y + r}V${base2}Z"/>`;
@@ -206,7 +206,7 @@
       const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(data.length - 1, Math.floor((((ev.clientX - r.left) / r.width) * Wd - m.l) / step))), d = data[i];
       cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("opacity", ".7");
       tip.textContent = ""; tip.append(el("div", "", d.title)); if (d.trend !== null) tip.append(el("b", "", `Trend ${kg(d.trend)} kg${d.est ? " (geschätzt)" : ""}`));
-      d.tip.forEach((t) => tip.append(el("div", "", t))); if (!d.future) tip.append(el("div", "", `${nf.format(d.burpees)} Burpees`));
+      d.tip.forEach((t) => tip.append(el("div", "", t))); if (!d.future) tip.append(el("div", "", `Training zählt ${nf.format(d.burpees)}`));
       tip.hidden = false; const half = tip.offsetWidth / 2;
       tip.style.left = Math.min(box.clientWidth - half, Math.max(half, (X(i) / Wd) * box.clientWidth)) + "px"; tip.style.top = m.t + h1 + 6 + "px";
     };

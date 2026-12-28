@@ -5,7 +5,7 @@
    Punkte-Regeln: points.js. Gesehene Popups: Setting "seen" (synchronisiert).
    ===================================================================== */
 {
-const H={"PILL":"<div class=\"streak pts\" id=\"ptsPill\" title=\"Deine Punkte\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#fbbf24\" d=\"M6 3h12l4 6-10 12L2 9z\"/><path fill=\"#fde68a\" d=\"M6 3l3 6h6l3-6zM2 9h20L12 21z\" opacity=\".45\"/></svg><span><b id=\"ptsN\">0</b> <span class=\"lbl\">Pkt</span></span></div>","TAB":"<button type=\"button\" role=\"tab\" id=\"tab-ruhm\" data-tab=\"ruhm\" aria-selected=\"false\">Ruhm</button>","MINI":"<button type=\"button\" class=\"card mini\" id=\"miniCard\" aria-label=\"Zum Ruhm-Bereich\">\n    <span id=\"miniArt\"></span>\n    <span><b id=\"miniRank\">…</b><span class=\"p\" id=\"miniPts\"></span><span class=\"t\" id=\"miniThreat\"></span></span>\n  </button>","PANEL":"<div class=\"panel\" id=\"panel-ruhm\" role=\"tabpanel\" aria-labelledby=\"tab-ruhm\" hidden>\n  <section class=\"card hero\" aria-labelledby=\"heroRank\">\n    <div id=\"heroArt\"></div>\n    <div>\n      <div class=\"kick\">Dein aktueller Rang</div>\n      <h3 id=\"heroRank\">…</h3>\n      <p class=\"flav\" id=\"heroFlavor\"></p>\n      <div class=\"num\" id=\"heroPts\">0</div><div class=\"since\">Punkte</div>\n      <div class=\"hint\" id=\"heroHint\"></div>\n      <div class=\"threat\" id=\"heroThreat\"></div>\n      <button type=\"button\" class=\"iconsave\" data-icon-save>Als Handy-Icon speichern</button>\n    </div>\n  </section>\n  <section class=\"gstats\">\n    <div class=\"hg\"><div id=\"hgArt\"></div><small>Füllstand vs. Höchststand</small></div>\n    <div class=\"stat\"><small>Höchststand</small><b id=\"gPeak\">0</b><em>Punkte</em></div>\n    <div class=\"stat\"><small>Gnadenmarken</small><b id=\"gJok\">0</b><em>von max. 3</em></div>\n    <div class=\"stat\"><small>Strafen</small><b id=\"gPen\" style=\"color:var(--danger)\">0</b><em>Punkte verloren</em></div>\n    <div class=\"stat\"><small>Längste Serie</small><b id=\"gStreak\">0</b><em>Tage</em></div>\n  </section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Punkteverlauf</h2><span class=\"since\">Sterne = neuer Rang, rot = Strafe</span></div><div id=\"ptsChart\"></div></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Trophäen</h2><span class=\"since\" id=\"achCount\"></span></div><div class=\"achgrid\" id=\"achGrid\"></div></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Ruhmesleiter</h2></div><ul class=\"ladder\" id=\"ladder\"></ul></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Punktebuch</h2><span class=\"since\">letzte 30 Buchungen</span></div><ul class=\"plog\" id=\"plog\"></ul></section>\n  <section class=\"card rules\"><details><summary>Wie Punkte entstehen und vergehen</summary><ul>\n    <li><b>+1</b> pro Burpee.</li>\n    <li><b>+25</b> fürs Tagesziel, nochmal <b>+25</b> fürs doppelte Tagesziel.</li>\n    <li><b>Serienbonus:</b> 2 Punkte pro Serientag, ab dem 2. Tag, bis maximal +60 am Tag.</li>\n    <li><b>+50</b> für jeden neuen Tagesrekord.</li>\n    <li><b>Faulheitssteuer:</b> jeder verpasste Tag kostet, und zwar doppelt so viel wie der davor: −20, −40, −80, −160, −320, danach −500 pro Tag. Punkte können ins Minus fallen. Der heutige Tag zählt erst ab Mitternacht.</li>\n    <li><b>Gnadenmarke:</b> je 7 Tage am Stück gibt es eine (max. 3). Sie schluckt den ersten verpassten Tag einer Pause, nicht mehr.</li>\n    <li>Dein Rang hängt an deinen <b>aktuellen</b> Punkten. Wer faul ist, steigt ab. Namen und Grenzen der Ränge und Trophäen bleiben geheim, bis du sie erreichst.</li>\n  </ul></details></section>\n </div>","MODAL":"<div class=\"gm\" id=\"gm\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"gmTitle\"><div class=\"fx\" id=\"gmFx\"></div><div class=\"box\"><div class=\"art\" id=\"gmArt\"></div><div class=\"kick\" id=\"gmKick\"></div><h3 id=\"gmTitle\"></h3><p id=\"gmText\"></p><button type=\"button\" class=\"iconsave\" id=\"gmIcon\" data-icon-save hidden>Neues Icon speichern</button><button type=\"button\" class=\"btn\" id=\"gmBtn\">Weiter</button></div></div>"};
+const H={"PILL":"<div class=\"streak pts\" id=\"ptsPill\" title=\"Deine Punkte\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#fbbf24\" d=\"M6 3h12l4 6-10 12L2 9z\"/><path fill=\"#fde68a\" d=\"M6 3l3 6h6l3-6zM2 9h20L12 21z\" opacity=\".45\"/></svg><span><b id=\"ptsN\">0</b> <span class=\"lbl\">Pkt</span></span></div>","TAB":"<button type=\"button\" role=\"tab\" id=\"tab-ruhm\" data-tab=\"ruhm\" aria-selected=\"false\">Ruhm</button>","MINI":"<button type=\"button\" class=\"card mini\" id=\"miniCard\" aria-label=\"Zum Ruhm-Bereich\">\n    <span id=\"miniArt\"></span>\n    <span><b id=\"miniRank\">…</b><span class=\"p\" id=\"miniPts\"></span><span class=\"t\" id=\"miniThreat\"></span></span>\n  </button>","PANEL":"<div class=\"panel\" id=\"panel-ruhm\" role=\"tabpanel\" aria-labelledby=\"tab-ruhm\" hidden>\n  <section class=\"card hero\" aria-labelledby=\"heroRank\">\n    <div id=\"heroArt\"></div>\n    <div>\n      <div class=\"kick\">Dein aktueller Rang</div>\n      <h3 id=\"heroRank\">…</h3>\n      <p class=\"flav\" id=\"heroFlavor\"></p>\n      <div class=\"num\" id=\"heroPts\">0</div><div class=\"since\">Punkte</div>\n      <div class=\"hint\" id=\"heroHint\"></div>\n      <div class=\"threat\" id=\"heroThreat\"></div>\n      <button type=\"button\" class=\"iconsave\" data-icon-save>Als Handy-Icon speichern</button>\n    </div>\n  </section>\n  <section class=\"gstats\">\n    <div class=\"hg\"><div id=\"hgArt\"></div><small>Füllstand vs. Höchststand</small></div>\n    <div class=\"stat\"><small>Höchststand</small><b id=\"gPeak\">0</b><em>Punkte</em></div>\n    <div class=\"stat\"><small>Gnadenmarken</small><b id=\"gJok\">0</b><em>von max. 3</em></div>\n    <div class=\"stat\"><small>Strafen</small><b id=\"gPen\" style=\"color:var(--danger)\">0</b><em>Punkte verloren</em></div>\n    <div class=\"stat\"><small>Längste Serie</small><b id=\"gStreak\">0</b><em>Tage</em></div>\n  </section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Punkteverlauf</h2><span class=\"since\">Sterne = neuer Rang, rot = Strafe</span></div><div id=\"ptsChart\"></div></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Trophäen</h2><span class=\"since\" id=\"achCount\"></span></div><div class=\"achgrid\" id=\"achGrid\"></div></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Ruhmesleiter</h2></div><ul class=\"ladder\" id=\"ladder\"></ul></section>\n  <section class=\"card\"><div class=\"card-head\"><h2>Punktebuch</h2><span class=\"since\">letzte 30 Buchungen</span></div><ul class=\"plog\" id=\"plog\"></ul></section>\n  <section class=\"card rules\"><details><summary>Wie Punkte entstehen und vergehen</summary><ul>\n    <li><b>+1</b> pro Burpee. Läufe werden umgerechnet, normal +1 pro Minute.</li>\n    <li><b>+25</b> fürs Tagesziel, nochmal <b>+25</b> fürs doppelte Tagesziel.</li>\n    <li><b>Serienbonus:</b> 2 Punkte pro Serientag, ab dem 2. Tag, bis maximal +60 am Tag.</li>\n    <li><b>+50</b> für jeden neuen Tagesrekord bei Burpees.</li>\n    <li><b>Faulheitssteuer:</b> jeder verpasste Tag kostet, und zwar doppelt so viel wie der davor: −20, −40, −80, −160, −320, danach −500 pro Tag. Punkte können ins Minus fallen. Der heutige Tag zählt erst ab Mitternacht.</li>\n    <li><b>Gnadenmarke:</b> je 7 Tage am Stück gibt es eine (max. 3). Sie schluckt den ersten verpassten Tag einer Pause, nicht mehr.</li>\n    <li>Dein Rang hängt an deinen <b>aktuellen</b> Punkten. Wer faul ist, steigt ab. Namen und Grenzen der Ränge und Trophäen bleiben geheim, bis du sie erreichst.</li>\n  </ul></details></section>\n </div>","MODAL":"<div class=\"gm\" id=\"gm\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"gmTitle\"><div class=\"fx\" id=\"gmFx\"></div><div class=\"box\"><div class=\"art\" id=\"gmArt\"></div><div class=\"kick\" id=\"gmKick\"></div><h3 id=\"gmTitle\"></h3><p id=\"gmText\"></p><button type=\"button\" class=\"iconsave\" id=\"gmIcon\" data-icon-save hidden>Neues Icon speichern</button><button type=\"button\" class=\"btn\" id=\"gmBtn\">Weiter</button></div></div>"};
 const mk=(h)=>{const t=document.createElement("template");t.innerHTML=h;return t.content.firstElementChild;};
 const st=document.getElementById("streak"),pills=document.createElement("div");pills.className="pills";st.before(pills);pills.append(mk(H.PILL),st);const fsB=document.getElementById("fsBtn");if(fsB)pills.append(fsB);
 const tab=mk(H.TAB);document.getElementById("tab-erfassen").after(tab);tab.onclick=()=>showTab("ruhm");
@@ -26,20 +26,21 @@ let seen = null, lastPts = null, uid = 0;
 const shown = new Set();
 
 /* ---------- Simulation: siehe points.js (getestet) ---------- */
-const sim = () => simPoints(days(), goal(), todayKey());
+const sim = () => simPoints(train(), goal(), todayKey());
 
 /* ---------- Trophäen ---------- */
 function facts(s) {
   const f = { tot: 0, day: 0, set: 0, cnt: 0, gol: 0, gol2: false, wk: 0, sch: false, eq42: false, all5: false, eq: false, asc: false, dsc: false, pyr: false,
     mon: 0, wkend: false, perf: false, month: 0, md: new Set(), f13: false, early: false, night: false };
-  const weeks = {}, months = {};
-  for (const [k, e] of Object.entries(days())) {
+  const weeks = {}, months = {}, tr = train();
+  // Trainingstage und Tagesziele zählen mit Läufen, alles mit „Burpees“ im Namen nur echte Burpees (e.b)
+  for (const [k, e] of Object.entries(tr)) {
     const d = fromKey(k), g = e.g || goal(), nz = e.sets.filter(Boolean);
-    f.tot += e.total; f.cnt++; f.day = Math.max(f.day, e.total); f.set = Math.max(f.set, ...e.sets);
+    f.tot += e.b; f.cnt++; f.day = Math.max(f.day, e.b); f.set = Math.max(f.set, ...e.sets);
     if (g > 0 && e.total >= g) f.gol++;
-    if (g > 0 && e.total >= 2 * g) f.gol2 = true;
-    if (e.total % 111 === 0 && e.total <= 999) f.sch = true;
-    if (e.total === 42) f.eq42 = true;
+    if (g > 0 && e.b >= 2 * g) f.gol2 = true;
+    if (e.b > 0 && e.b % 111 === 0 && e.b <= 999) f.sch = true;
+    if (e.b === 42) f.eq42 = true;
     if (nz.length === 5 && e.sets.every(Boolean)) f.all5 = true;
     if (nz.length >= 3) {
       if (nz.every(x => x === nz[0])) f.eq = true;
@@ -48,10 +49,10 @@ function facts(s) {
     }
     const s5 = e.sets; if (s5.every(Boolean) && s5[0] < s5[1] && s5[1] < s5[2] && s5[2] > s5[3] && s5[3] > s5[4]) f.pyr = true;
     if (d.getDay() === 1) f.mon++;
-    if (d.getDay() === 6 && days()[keyOf(addDays(d, 1))]) f.wkend = true;
-    if (d.getDay() === 1 && [1, 2, 3, 4, 5, 6].every(i => days()[keyOf(addDays(d, i))])) f.perf = true;
+    if (d.getDay() === 6 && tr[keyOf(addDays(d, 1))]) f.wkend = true;
+    if (d.getDay() === 1 && [1, 2, 3, 4, 5, 6].every(i => tr[keyOf(addDays(d, i))])) f.perf = true;
     const mon = keyOf(addDays(d, -((d.getDay() + 6) % 7)));
-    weeks[mon] = (weeks[mon] || 0) + e.total;
+    weeks[mon] = (weeks[mon] || 0) + e.b;
     months[k.slice(0, 7)] = (months[k.slice(0, 7)] || 0) + 1;
     f.md.add(k.slice(5));
     if (d.getDay() === 5 && d.getDate() === 13) f.f13 = true;
@@ -155,7 +156,7 @@ function burpi(st, mood, size, cls) {
   return o + "</svg>";
 }
 const stageOf = (ri) => (ri < ZERO ? ri - ZERO : Math.min(4, Math.floor((ri - ZERO) / 5)));
-function moodOf(s) { if (!s.any || days()[todayKey()]) return "ok"; return s.miss >= 3 ? "lazy" : s.miss >= 1 ? "tired" : "ok"; }
+function moodOf(s) { if (!s.any || train()[todayKey()]) return "ok"; return s.miss >= 3 ? "lazy" : s.miss >= 1 ? "tired" : "ok"; }
 
 function hourglass(f) {
   const id = "hg" + (++uid), h = 55 * f;
@@ -183,8 +184,8 @@ function hint(s, ri) {
   return fr < .25 ? "Der nächste Rang liegt noch im Nebel …" : fr < .55 ? "Man munkelt von einem neuen Titel …" : fr < .85 ? "Es liegt Schweiß in der Luft. Der nächste Rang wittert dich." : "Gleich passiert's. Du spürst es in den Knien.";
 }
 function threat(s, ri) {
-  if (!s.any) return "Trag deine ersten Burpees ein und finde heraus, was passiert.";
-  if (days()[todayKey()]) return "Heute erledigt. " + pick(HYPE, daySeed());
+  if (!s.any) return "Trag dein erstes Training ein und finde heraus, was passiert.";
+  if (train()[todayKey()]) return "Heute erledigt. " + pick(HYPE, daySeed());
   if (s.next === 0) return "Heute noch nichts. Eine Gnadenmarke würde dich morgen retten, einmal.";
   const drop = s.pts - s.next < RANKS[ri][0];
   return `Heute noch nichts. Morgen kostet dich das <b>${nf.format(s.next)} Punkte</b>${drop ? " und du <b>steigst ab</b>" : ""}.`;

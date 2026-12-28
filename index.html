@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Burpee Tracker</title>
-<meta name="description" content="Burpees pro Tag erfassen und auswerten.">
+<meta name="description" content="Burpees, Läufe und Gewicht erfassen und auswerten.">
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
    Look follows the Lauf-Dashboard: dark slate only, cyan accent, sky bars, violet second color, system font. */
 :root{
   --bg:#020617; --surface:#0c1426; --raised:#131d33; --fg:#f1f5f9; --muted:#94a3b8; --line:#1e293b; --gridline:#334155;
-  --accent:#22d3ee; --accent-soft:rgba(34,211,238,.14); --accent-ink:#020617; --bar:#38bdf8; --goal:#a78bfa; --good:#22c55e; --danger:#f87171; --warn:#fbbf24;
+  --accent:#22d3ee; --accent-soft:rgba(34,211,238,.14); --accent-ink:#020617; --bar:#38bdf8; --goal:#a78bfa; --run:#fb923c; --good:#22c55e; --danger:#f87171; --warn:#fbbf24;
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color-scheme:dark;
 }
@@ -125,6 +125,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;margin:0 0 12p
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--bar)}
+.legend i.run{background:var(--run)}
 .legend i.goal{height:0;border-top:2px dashed var(--goal);border-radius:0;background:none;width:16px}
 .goalset{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
 .goals{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
@@ -161,6 +162,12 @@ tr.pick:hover td{background:var(--raised)}
 .qr{background:#fff;padding:14px;border-radius:14px;width:min(300px,100%)}
 .qr svg{display:block;width:100%;height:auto}
 
+/* Laufen */
+.rrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 8px}
+.rrow .field{grid-column:span 2}.rrow .field.half{grid-column:span 3}
+.rrow .field input{height:48px;width:100%;padding:0 8px;text-align:center;font-size:1.2rem;font-weight:600}
+.rrow .field label{letter-spacing:.06em;white-space:nowrap}
+
 /* Gewicht */
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.1fr);gap:8px}
 .wrow .field input{height:48px;width:100%;padding:0 8px;color-scheme:dark}
@@ -193,7 +200,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <header>
       <h1>Burpee <span>Tracker</span></h1>
       <div class="hright">
-        <div class="streak" id="streak" title="Tage in Folge mit Burpees">
+        <div class="streak" id="streak" title="Trainingstage in Folge">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fb923c" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.7 3.5 4.3 3.5 6.6C18.5 19.4 15.6 22 12 22s-6.5-2.6-6.5-6.4C5.5 10.8 10.4 7.9 12 2z"/></svg>
           <span><b id="streakN">0</b> in Folge</span>
         </div>
@@ -237,13 +244,27 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <div class="totalrow">
       <div class="total"><b id="total">0</b><span>Burpees</span></div>
       <div class="actions">
-        <button class="link" id="delBtn" type="button" hidden>Tag löschen</button>
+        <button class="link" id="delBtn" type="button" hidden>Burpees löschen</button>
         <button class="btn" id="saveBtn" type="button">Speichern</button>
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
       <div class="goalhint" id="goalhint"></div>
       <div class="goalhint" id="weekhint"></div>
     </div>
+  </section>
+  <section class="card" id="runCard" aria-labelledby="h-run">
+    <div class="card-head"><h2 id="h-run">Laufen</h2><span class="status" id="rDay"></span></div>
+    <div class="rrow">
+      <div class="field"><label for="rMin">Minuten</label><input id="rMin" type="text" inputmode="numeric" autocomplete="off" placeholder="40"></div>
+      <div class="field"><label for="rSec">Sekunden</label><input id="rSec" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="field"><label for="rKm">km</label><input id="rKm" type="text" inputmode="decimal" autocomplete="off" placeholder="5,00"></div>
+      <div class="field half"><label for="rInc">Steigung %</label><input id="rInc" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      <div class="field half"><label for="rKcal">kcal (optional)</label><input id="rKcal" type="text" inputmode="numeric" autocomplete="off" placeholder="–"></div>
+    </div>
+    <p class="note" id="rWarn" role="alert" hidden></p>
+    <p class="help" id="rPreview"></p>
+    <div class="row"><button class="btn" id="rSave" type="button">Lauf speichern</button><button class="link" id="rCancel" type="button" hidden>Abbrechen</button></div>
+    <ul class="wlist" id="rList" hidden></ul>
   </section>
   <section class="card" id="weightCard" aria-labelledby="h-weight">
     <div class="card-head"><h2 id="h-weight">Gewicht</h2><span class="status" id="wTrend"></span></div>
@@ -263,20 +284,23 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <div class="goals">
       <label class="goalset" for="goalInput"><span>Burpees pro Tag</span> <input id="goalInput" type="number" inputmode="numeric" min="0" max="9999" placeholder="–"></label>
       <label class="goalset" for="weekGoalInput"><span>Burpees pro Woche</span> <input id="weekGoalInput" type="number" inputmode="numeric" min="0" max="99999" placeholder="–"></label>
+      <label class="goalset" for="runRateInput"><span>1 Minute Laufen</span> <input id="runRateInput" type="text" inputmode="decimal" autocomplete="off"> Burpees</label>
+      <p class="help">Läufe zählen umgerechnet für beide Ziele, die Serie und deine Punkte. Eine Änderung gilt auch für frühere Läufe.</p>
     </div>
   </section>
  </div>
 
  <div class="panel" id="panel-auswerten" role="tabpanel" aria-labelledby="tab-auswerten" hidden>
   <nav class="subtabs" role="tablist" aria-label="Auswertung">
-    <button type="button" role="tab" data-sub="tag" aria-selected="true">pro Tag</button>
-    <button type="button" role="tab" data-sub="woche" aria-selected="false">pro Woche</button>
+    <button type="button" role="tab" data-sub="tag" aria-selected="true">Tag</button>
+    <button type="button" role="tab" data-sub="woche" aria-selected="false">Woche</button>
+    <button type="button" role="tab" data-sub="laufen" aria-selected="false">Laufen</button>
     <button type="button" role="tab" data-sub="gewicht" aria-selected="false">Gewicht</button>
     <button type="button" role="tab" data-sub="tabelle" aria-selected="false">Tabelle</button>
   </nav>
 
   <section class="stats" id="burpeeStats" aria-label="Kennzahlen">
-    <div class="stat"><small>Diese Woche</small><b id="sWeek">0</b><em id="sWeekSub">Mo–So</em></div>
+    <div class="stat"><small>Diese Woche</small><b id="sWeek">0</b><em id="sWeekSub">Burpees, Mo–So</em></div>
     <div class="stat"><small>Bester Tag</small><b id="sBest">0</b><em id="sBestSub">–</em></div>
     <div class="stat"><small>Ø Trainingstag</small><b id="sAvg">0</b><em id="sAvgSub">–</em></div>
     <div class="stat"><small>Gesamt</small><b id="sAll">0</b><em id="sAllSub">0 Tage</em></div>
@@ -284,7 +308,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
   <section class="card" aria-labelledby="h-day" data-sub-panel="tag">
     <div class="card-head">
-      <h2 id="h-day">Burpees pro Tag</h2>
+      <h2 id="h-day">Training pro Tag</h2>
       <div class="seg" role="group" aria-label="Zeitraum">
         <button type="button" data-r="14" aria-pressed="false">14 T</button>
         <button type="button" data-r="30" aria-pressed="true">30 T</button>
@@ -293,15 +317,32 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     </div>
     <div class="chart" id="chartDay"></div>
     <div class="card-head">
-      <div class="legend"><span><i></i>Burpees am Tag</span><span id="legGoal"><i class="goal"></i>Tagesziel</span></div>
+      <div class="legend"><span><i></i>Burpees</span><span><i class="run"></i>Laufen, umgerechnet</span><span id="legGoal"><i class="goal"></i>Tagesziel</span></div>
       <span class="since" id="sinceDay"></span>
     </div>
   </section>
 
   <section class="card" aria-labelledby="h-week" data-sub-panel="woche" hidden>
-    <div class="card-head"><h2 id="h-week">Burpees pro Woche</h2><span class="since" id="sinceWeek"></span></div>
+    <div class="card-head"><h2 id="h-week">Training pro Woche</h2><span class="since" id="sinceWeek"></span></div>
     <div class="chart" id="chartWeek"></div>
+    <div class="legend"><span><i></i>Burpees</span><span><i class="run"></i>Laufen, umgerechnet</span></div>
   </section>
+
+  <div class="panel" id="rPanel" data-sub-panel="laufen" hidden>
+    <section class="card" id="rEmpty"><p class="help">Noch kein Lauf eingetragen. Unter „Erfassen“ trägst du Dauer, Entfernung und Steigung vom Laufband ein.</p></section>
+    <section class="stats" id="rTiles" aria-label="Kennzahlen Laufen"></section>
+    <section class="card" id="rChartCard" aria-labelledby="h-rchart">
+      <div class="card-head"><h2 id="h-rchart">Kilometer</h2>
+        <div class="seg" role="group" aria-label="Ansicht"><button type="button" data-rv="lauf" aria-pressed="true">pro Lauf</button><button type="button" data-rv="woche" aria-pressed="false">pro Woche</button></div>
+      </div>
+      <div class="chart" id="rChart"></div>
+      <span class="since" id="rSince"></span>
+    </section>
+    <section class="card" id="rTableCard" aria-labelledby="h-rtable">
+      <div class="card-head"><h2 id="h-rtable">Alle Läufe</h2><span class="since">Tippen zum Bearbeiten</span></div>
+      <div class="tablewrap"><table id="rTable"></table></div>
+    </section>
+  </div>
 
   <div class="panel" id="wPanel" data-sub-panel="gewicht" hidden>
     <section class="card" id="wEmpty"><p class="help">Noch kein Gewicht eingetragen. Unter „Erfassen“ legst du los, am besten morgens und nüchtern.</p></section>
@@ -320,7 +361,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   </div>
 
   <section class="card" aria-labelledby="h-hist" data-sub-panel="tabelle" hidden>
-    <div class="card-head"><h2 id="h-hist">Alle Tage</h2><span class="since">Tippen zum Bearbeiten</span></div>
+    <div class="card-head"><h2 id="h-hist">Alle Burpee-Tage</h2><span class="since">Tippen zum Bearbeiten</span></div>
     <div class="tablewrap"><table><thead><tr><th>Datum</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Summe</th></tr></thead><tbody id="tbody"></tbody></table></div>
   </section>
  </div>
@@ -328,7 +369,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
  <div class="panel" id="panel-einstellungen" hidden>
   <section class="card" id="goalCard" aria-labelledby="h-goal">
     <div class="card-head"><h2 id="h-goal">Abnehmziel</h2><span class="status" id="gStatus" role="alert"></span></div>
-    <p class="help">Die Waage sinkt vor allem über die Essensmenge. Burpees halten dich fit und helfen später, das Gewicht zu halten. Bewertet wird nur der Trend, nie eine einzelne Messung. Er reagiert absichtlich langsam und liegt beim Abnehmen etwas über deiner letzten Messung.</p>
+    <p class="help">Die Waage sinkt vor allem über die Essensmenge. Training hält dich fit und hilft später, das Gewicht zu halten. Bewertet wird nur der Trend, nie eine einzelne Messung. Er reagiert absichtlich langsam und liegt beim Abnehmen etwas über deiner letzten Messung.</p>
     <div class="gfields">
       <div class="field"><label for="gStart">Start (kg)</label><input id="gStart" type="text" inputmode="decimal" autocomplete="off"></div>
       <div class="field"><label for="gTarget">Ziel (kg)</label><input id="gTarget" type="text" inputmode="decimal" autocomplete="off"></div>
@@ -338,7 +379,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       <div class="field"><label for="gAge">Alter (optional)</label><input id="gAge" type="text" inputmode="numeric" autocomplete="off"></div>
       <div class="field"><label for="gSex">Geschlecht (optional)</label><select id="gSex"><option value="">keine Angabe</option><option value="m">männlich</option><option value="w">weiblich</option></select></div>
     </div>
-    <p class="help">Die Challenge startet mit deinem ersten Burpee-Tag. In Wochen mit zu wenig Burpees rückt das Zieldatum nach hinten. Alter und Geschlecht dienen nur der groben Kalorienschätzung.</p>
+    <p class="help">Die Challenge startet mit deinem ersten Trainingstag. In Wochen mit zu wenig Training rückt das Zieldatum nach hinten. Alter und Geschlecht dienen nur der groben Kalorienschätzung.</p>
     <div class="help" id="gInfo" hidden></div>
     <div class="row"><button class="btn" id="gSave" type="button">Ziel speichern</button></div>
   </section>
@@ -395,7 +436,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <script src="vendor/qrcode.js"></script>
 <script src="points.js"></script>
 <script src="weight.js"></script>
+<script src="runs.js"></script>
 <script src="app.js"></script>
+<script src="runs-ui.js"></script>
 <script src="weight-ui.js"></script>
 <script src="glory.js"></script>
 <script src="native.js"></script>

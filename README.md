@@ -1,6 +1,6 @@
 # Burpee Tracker
 
-Kleine Web-App (PWA), um Burpees pro Tag in bis zu fünf Sätzen zu erfassen und auszuwerten.
+Kleine Web-App (PWA), um Burpees (bis zu fünf Sätze pro Tag), Läufe auf dem Laufband und das Gewicht zu erfassen und auszuwerten.
 
 **App:** https://iseekhome.github.io/burpee-tracker/
 
@@ -37,4 +37,11 @@ Nach Änderungen an Dateien die Cache-Version in `sw.js` (`CACHE`) und `APP_VERS
 - `weight.js` rechnet (Trend, Lücken, Challenge, Korridor, Prognose, Wochen/Monate), getestet in `tests/weight.test.mjs`. `weight-ui.js` zeigt an.
 - Messungen liegen in der Turso-Tabelle `weights` (`id`, `at` = Ortszeit, `grams`, `updated_at`, `deleted`). Ältere App-Versionen ignorieren sie.
 - Das Profil liegt nur in der Einstellung `profile`, nie im Code. Das Repo ist öffentlich.
-- Die Challenge startet am ersten Burpee-Tag. Jede abgeschlossene Woche zählt anteilig zum geschafften Wochenziel, der Rest schiebt das Zieldatum nach hinten. `weekGoalLog` merkt sich frühere Wochenziele.
+- Die Challenge startet am ersten Trainingstag. Jede abgeschlossene Woche zählt anteilig zum geschafften Wochenziel, der Rest schiebt das Zieldatum nach hinten. `weekGoalLog` merkt sich frühere Wochenziele.
+
+## Laufen (ab 1.4)
+
+- Läufe werden von Hand eingetragen: Dauer, Entfernung, Steigung, optional Kalorien. Technogym bietet Privatpersonen keine offene Schnittstelle. Tempo, km/h und Höhenmeter rechnet die App aus.
+- `runs.js` rechnet (getestet in `tests/runs.test.mjs`), `runs-ui.js` zeigt an. Gespeichert wird in der Turso-Tabelle `runs`. Ältere App-Versionen ignorieren sie.
+- Für Tages- und Wochenziel, Serie, Punkte und Challenge zählt eine Laufminute wie ein Burpee. Der Faktor steht in der Einstellung `runRate` (Erfassen → Ziele).
+- Burpee-Rekorde und Burpee-Trophäen zählen weiterhin nur echte Burpees.
